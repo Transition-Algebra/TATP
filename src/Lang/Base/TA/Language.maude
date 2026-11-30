@@ -488,6 +488,8 @@ fmod TA/READ is
    = read-formula(L, E1) implies read-formula(L, E2) .
   eq read-formula(L, {'_if_[E1, E2] : 'Sentence`{TA`}})
    = read-formula(L, E2) implies read-formula(L, E1) .
+  eq read-formula(L, {'_iff_[E1, E2] : 'Sentence`{TA`}})
+   = read-formula(L, E2) iff read-formula(L, E1) .
   eq read-formula(L, {'forall__[VD, E] : 'Sentence`{TA`}})
    = forall {read-vars((nil).SpecBody{TA}, VD, all vars)} read-formula(L, E) .
   eq read-formula(L, {'exists__[VD, E] : 'Sentence`{TA`}})

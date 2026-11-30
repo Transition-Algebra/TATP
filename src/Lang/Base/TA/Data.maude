@@ -159,6 +159,12 @@ fmod TA/FORMULA is
   op Trans[_]{_=(_)>_} : TA Term Action{TA} Term
     -> Transition{TA} [ctor] .
 
+  ops lhs rhs : AtomicFormula{TA} -> Term .
+  eq lhs(Eq[TA]{L = R}) = L .
+  eq lhs(Trans[TA]{L =(A)> R}) = L .
+  eq rhs(Eq[TA]{L = R}) = R .
+  eq rhs(Trans[TA]{L =(A)> R}) = R .
+
   sorts AtomicFormula{TA} True{TA} False{TA} Formula{TA} .
   subsorts Equation{TA} AtomicTransition{TA} < AtomicFormula{TA} .
   subsorts AtomicFormula{TA} Transition{TA} True{TA} False{TA} < Formula{TA} .
@@ -246,7 +252,7 @@ fmod TA/HORN-CLAUSE-SET is
   op head : Formula{TA} ~> AtomicFormula{TA} .
   eq head(forall {VS} F) = head(F) .
   eq head(F1 implies F2) = head(F2) .
-  eq head(H) = H .
+  ceq head(H) = H if H :: Equation{TA} implies not lhs(H) :: Variable .
 
   *** body of a clause - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   op body : Formula{TA} ~> Condition{TA} .

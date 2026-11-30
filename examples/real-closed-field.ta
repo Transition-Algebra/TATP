@@ -35,10 +35,10 @@ spec ORDERED-FIELD is `` with loose semantics
   sort Order .
   ops lt, <=, <, >=, > : () -> Order .
   vars x, y, z : F .
-  ax x =(<=)> y iff x =((lt)*)> y .
-  ax x =(<)> y iff x =(<=)> y and not x = y .
-  ax x =(>=)> y iff y =(<=)> x .
-  ax x =(>)> y iff y =(<)> x .
+  ax x =(<=)> y if x =((lt)*)> y . `` read as iff
+  ax x =(<)> y if x =(<=)> y and not x = y . `` read as iff
+  ax x =(>=)> y if y =(<=)> x . `` read as iff
+  ax x =(>)> y if y =(<)> x . `` read as iff
   ax x = y if x =(<=)> y and y =(<=)> x .
   ax x =(<=)> y or y =(<=)> x .
   ax (x + z) =(<=)> (y + z) if x =(<=)> y .

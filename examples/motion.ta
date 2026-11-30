@@ -44,10 +44,10 @@ spec MOTION is `` with loose semantics
   op move : Trajectory F -> Action .
 
   `` Auxiliary operations  .....................................................
-  vars S, D : F .
+  vars S, S', D : F .
   vars VN, TN : Name .
   var W : Trajectory .
-  vars VS, VS1, VS2 : VehicleSet .
+  vars VS, VS', VS1, VS2 : VehicleSet .
   var TkL : TaskList .
 
   `` Advance a set of vehicles by a given time amount D
@@ -87,19 +87,28 @@ spec MOTION is `` with loose semantics
 
   `` System dynamics  ..........................................................
   `` Time advancement
-  ax Config(S, VS, TkL)
-     =(cont(D))> Config(S + D, advance(VS, D), TkL)
-     if D =(<=)> tmin(VS) .
+  ax Config(S, VS, TkL) =(cont(D))> Config(S', VS', TkL)
+     if  D =(<=)> tmin(VS)
+     and S' = S + D
+     and VS' = advance(VS, D) .
 
   `` Execution
   ax Config(S, Vehicle(VN, W, 0) VS, Task(TN, P, T) TkL)
      =(exe)> Config(S, Vehicle(TN, hold-position(P), T) VS, TkL)
-     if colliding-trajectories(S, T, VS, hold-position(P)) = 0 .
+     if  W(S) = P
+     and colliding-trajectories(S, T, VS, hold-position(P)) = 0 .
+
+  ax Config(S, Vehicle(VN, W, 0), Task(TN, P, T) TkL)
+     =(exe)> Config(S, Vehicle(TN, hold-position(P), T), TkL)
+     if  W(S) = P .
 
   `` Movement
   ax Config(S, Vehicle(VN, W, 0) VS, TkL)
      =(move(M, T))> Config(S, Vehicle(move, M, T) VS, TkL)
      if colliding-trajectories(S, T, VS, M) = 0 .
+
+  ax Config(S, Vehicle(VN, W, 0), TkL)
+     =(move(M, T))> Config(S, Vehicle(move, M, T), TkL) .
 
   `` Properties  ...............................................................
   ax forall {K1:Config, K2:Config} K1 =(cont(D))> K2
@@ -109,3 +118,18 @@ spec MOTION is `` with loose semantics
   ax forall {K1:Config, K2:Config} K1 =(move(M, T))> K2
        implies colliding-trajectories(K2) =(<=)> colliding-trajectories(K1) .
 endspec
+
+open MOTION
+  let w1, to-A : Trajectory
+  let s0, ttA, put : F
+  let A, B : FF
+  let idle, pick-up-X, let-go-X : Name
+  suppose map(to-A)(s0 + ttA) = A
+  
+  check Config(s0, Vehicle(idle, w1, 0), Task(pick-up-X, A, put)) =(move(to-A, ttA))> Config(s0, Vehicle(move, to-A, ttA), Task(pick-up-X, A, put))
+  check Config(s0, Vehicle(move, to-A, ttA), Task(pick-up-X, A, put)) =(cont(ttA))> Config(s0 + ttA, Vehicle(move, to-A, 0), Task(pick-up-X, A, put))
+  check Config(s0 + ttA, Vehicle(move, to-A, 0), Task(pick-up-X, A, put)) =(exe)> Config(s0 + ttA, Vehicle(pick-up-X, hold-position(A), put), nil)
+  check Config(s0 + ttA, Vehicle(pick-up-X, hold-position(A), put), nil) =(cont(put))> Config(s0 + ttA + put, Vehicle(pick-up-X, hold-position(A), 0), nil)
+
+  check Config(s0, Vehicle(idle, w1, 0), Task(pick-up-X, A, put)) =(move(to-A, ttA));(cont(ttA));(exe);(cont(put))> Config(s0 + ttA + put, Vehicle(pick-up-X, hold-position(A), 0), nil)
+close
