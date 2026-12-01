@@ -112,7 +112,7 @@ spec MOTION is `` with loose semantics
 
   `` Properties  ...............................................................
   ax forall {K1:Config, K2:Config} K1 =(cont(D))> K2
-       implies colliding-trajectories(K2) = colliding-trajectories(K1) .
+       implies colliding-trajectories(K2) =(<=)> colliding-trajectories(K1) .
   ax forall {K1:Config, K2:Config} K1 =(exe)> K2
        implies colliding-trajectories(K2) =(<=)> colliding-trajectories(K1) .
   ax forall {K1:Config, K2:Config} K1 =(move(M, T))> K2

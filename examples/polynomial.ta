@@ -169,7 +169,7 @@ spec NAT is
   op _quo_ : NzNat NzNat -> Nat .
   op _quo_ : Nat NzNat -> Nat .
   ax M quo s 0 = #n(M) .
-  ax M quo s N = #n(0) if max(s M, s N) = s N .
+  ax M quo s N = #n(0) if max(M, N) = N .
   ax M quo s N = #n(s (d(M, s N) quo s N)) if max(M, s N) = M .
   ax #n(0) quo N = #n(0 quo N) .
   ax #n(M) quo N = M quo N .
@@ -179,7 +179,7 @@ spec NAT is
   op _ceildiv_ : NzNat NzNat -> NzNat .
   op _ceildiv_ : Nat NzNat -> Nat .
   ax M ceildiv N = s (psub(M, N) ceildiv N) .
-  ax #n(0) ceildiv N = #n(0 quo N) .  
+  ax #n(0) ceildiv N = #n(0 quo N) .
   ax #n(M) ceildiv N = #n(M ceildiv N) .
 
   op non-zero : Nat -> Bool .
@@ -252,6 +252,9 @@ spec INT is
   op sign : NzInt -> NzInt .
   ax sign(+ N) = + s 0 .
   ax sign(- N) = - s 0 .
+  op sign : Int -> Int .
+  ax sign(#i(0)) = #i(0) .
+  ax sign(#i(I)) = #i(sign(I)) .
 endspec
 
 spec RAT is
@@ -331,6 +334,12 @@ spec RAT is
   op non-zero : Rat -> Bool .
   ax non-zero(#r(0)) = false .
   ax non-zero(#r(J / N)) = true .
+
+  op sign : NzRat -> NzInt .
+  ax sign(J / N) = sign(J) .
+  op sign : Rat -> Int .
+  ax sign(#r(0)) = #i(0) .
+  ax sign(#r(R)) = #i(sign(R)) .
 endspec
 
 spec RAT-POLYNOMIAL is
@@ -339,7 +348,7 @@ spec RAT-POLYNOMIAL is
   sort RatPolynomial .
   op _X^_ : Rat Nat -> RatPolynomial .
 
-  vars M, N : NzNat .
+  vars M, N, K : NzNat .
   vars #M, #N, #K : Nat .
   vars I, J : NzInt .
   vars A, B, X : Rat .
@@ -363,15 +372,22 @@ spec RAT-POLYNOMIAL is
   ax (A X^(#M)) * (B X^(#N)) = (A * B) X^(#M + #N) .
   ax P * (Q + R) = (P * Q) + (P * R) .
 
-  op degree : RatPolynomial -> Nat .
-  ax degree(#r(0) X^(#N)) = #n(0) .
-  ax degree(#r(I / M) X^(#N)) = #N .
-  ax degree(P + Q) = max(degree(P), degree(Q)) .
+  op dbound : RatPolynomial -> Nat .
+  ax dbound(#r(0) X^(#N)) = #n(0) .
+  ax dbound(#r(I / M) X^(#N)) = #N .
+  ax dbound(P + Q) = max(dbound(P), dbound(Q)) .
 
   op coefficient : RatPolynomial Nat -> Rat .
-  ax coefficient(A X^(#N), #K) = A if d(#N, #K) = #n(0) .
+  ax coefficient(A X^(#N), #K) = A if #N = #K .
   ax coefficient(A X^(#N), #K) = #r(0) if non-zero(d(#N, #K)) = true .
   ax coefficient(P + Q, #K) = coefficient(P, #K) + coefficient(Q, #K) .
+
+  op degree : RatPolynomial -> Nat .
+  op degree : RatPolynomial Nat -> Nat .
+  ax degree(P) = degree(P, dbound(P)) .
+  ax degree(P, #n(0)) = #n(0) .
+  ax degree(P, #n(K)) = degree(P, p K) if coefficient(P, #n(K)) = #r(0) .
+  ax degree(P, #n(K)) = #n(K) if non-zero(coefficient(P, #n(K))) = true .
 
   op lc : RatPolynomial -> Rat .
   ax lc(P) = coefficient(P, degree(P)) .
@@ -386,21 +402,104 @@ spec RAT-POLYNOMIAL is
   ax s(P, #r(J / N), #K) = (lc(P) * 1/(J / N)) X^(psub(degree(P), #K)) .
 
   op _quo_ : RatPolynomial RatPolynomial -> RatPolynomial .
-  ax P quo Q = #r(0) X^(#n(0)) if psub(s degree(P), degree(Q)) = #n(0) .
   ax P quo Q = #r(0) X^(#n(0)) if lc(Q) = #r(0) .
+  ax P quo Q = #r(0) X^(#n(0)) if lc(P) = #r(0) .
+  ax P quo Q = #r(0) X^(#n(0)) if psub(s degree(P), degree(Q)) = #n(0) .
   ax P quo Q
-   = s(P, lc(Q), degree(Q)) + ((P + (- s(P, lc(Q), degree(Q)) * Q)) quo Q)
-   if non-zero(psub(s degree(P), degree(Q))) = true and non-zero(lc(Q)) = true .
+     = s(P, lc(Q), degree(Q)) + ((P + (- s(P, lc(Q), degree(Q)) * Q)) quo Q)
+     if non-zero(lc(P)) = true and non-zero(lc(Q)) = true
+        and psub(degree(Q), degree(P)) = #n(0) .
 
   op _rem_ : RatPolynomial RatPolynomial -> RatPolynomial .
-  ax P rem Q = P if psub(s degree(P), degree(Q)) = #n(0) .
   ax P rem Q = P if lc(Q) = #r(0) .
+  ax P rem Q = P if lc(P) = #r(0) .
+  ax P rem Q = P if psub(s degree(P), degree(Q)) = #n(0) .
   ax P rem Q = (P + (- s(P, lc(Q), degree(Q)) * Q)) rem Q
-   if non-zero(psub(s degree(P), degree(Q))) = true and non-zero(lc(Q)) = true .
+     if non-zero(lc(P)) = true and non-zero(lc(Q)) = true
+        and psub(degree(Q), degree(P)) = #n(0) .
+
+  op gcd : RatPolynomial RatPolynomial -> RatPolynomial [assoc comm] .
+  ax gcd(P, Q) = P if lc(Q) = #r(0) .
+  ax gcd(P, Q) = gcd(Q, P rem Q)
+     if psub(degree(Q), degree(P)) = #n(0) and non-zero(lc(Q)) = true .
+
+  op monic : RatPolynomial -> RatPolynomial .
+  ax monic(P) = P if lc(P) = #r(0) .
+  ax monic(P) = s(#r(+ s 0 / s 0) X^(#n(0)), lc(P), #n(0)) * P
+     if non-zero(lc(P)) = true .
+endspec
+
+spec RAT-LIST is
+  including RAT .
+
+  sort RatList .
+  op nil : () -> RatList .
+  op Item : Rat -> RatList .
+  op __ : RatList RatList -> RatList [assoc id: (nil)] .
+
+  vars R, Q : NzRat .
+  vars #R, #Q : Rat .
+  var  RL : RatList .
+
+  op drop-zeros : RatList -> RatList .
+  ax drop-zeros(nil) = nil .
+  ax drop-zeros(Item(#r(0)) RL) = drop-zeros(RL) .
+  ax drop-zeros(Item(#r(R)) RL) = Item(#r(R)) drop-zeros(RL) .
+
+  op sc : Rat Rat -> Nat .
+  ax sc(#R, #Q) = #n(s 0) if sign(#R) * sign(#Q) = #i(- s 0) .
+  ax sc(#R, #Q) = #n(0)
+     if sign(#R) * sign(#Q) = #i(0)
+        and abs(sign(#R)) + abs(sign(#Q)) = #n(0) .
+  ax sc(#R, #Q) = #n(s 0)
+     if sign(#R) * sign(#Q) = #i(0)
+        and abs(sign(#R)) + abs(sign(#Q)) = #n(s 0) .
+  ax sc(#R, #Q) = #n(0) if sign(#R) * sign(#Q) = #i(+ s 0) .
+
+  op sign-changes : RatList -> Nat .
+  ax sign-changes(nil) = #n(0) .
+  ax sign-changes(Item(#R)) = #n(0) .
+  ax sign-changes(Item(#R) Item(#Q) RL)
+     = sc(#R, #Q) + sign-changes(Item(#Q) RL) .
+endspec
+
+spec RP-LIST is
+  including RAT-POLYNOMIAL .
+  including RAT-LIST .
+
+  sort RPList .
+  op nil : () -> RPList .
+  op Item : RatPolynomial -> RPList .
+  op __ : RPList RPList -> RPList [assoc id: (nil)] .
+
+  var #X : Rat .
+  var P : RatPolynomial .
+  var RPL : RPList .
+
+  op map : RPList Rat -> RatList .
+  ax map(nil, #X) = nil .
+  ax map(Item(P) RPL, #X) = Item(P(#X)) map(RPL, #X) .
+endspec
+
+spec STURM is
+  including RP-LIST .
+
+  vars P, Q, R : RatPolynomial .
+  var  RPL : RPList .
+
+  op Sturm-sequence : RPList -> RPList .
+  op Sturm-continuation : RatPolynomial RatPolynomial -> RPList .
+  ax Sturm-sequence(nil) = nil .
+  ax Sturm-sequence(Item(P)) = Sturm-sequence(Item(P) Item(derivative(P))) .
+  ax Sturm-sequence(RPL Item(P) Item(Q))
+     = RPL Item(P) Sturm-continuation(Q, - (P rem Q)) .
+
+  ax Sturm-continuation(Q, R) = Item(Q) if lc(R) = #r(0) .
+  ax Sturm-continuation(Q, R)
+     = Sturm-sequence(Item(Q) Item(R)) if non-zero(lc(R)) = true .
 endspec
 
 open RAT-POLYNOMIAL
-  check ((#r(+ s 0 / s 0) X^(#n(s s s s 0))) + (#r(+ s s 0 / s 0) X^(#n(s 0))) + (#r(+ s 0 / s 0) X^(#n(0)))) quo ((#r(+ s 0 / s 0) X^(#n(s s 0))) + (#r(+ s 0 / s 0) X^(#n(0)))) = (#r(+ s 0 / s 0) X^(#n(s s 0))) + (#r(- s 0 / s 0) X^(#n(0)))
-  check ((#r(+ s 0 / s 0) X^(#n(s s s s 0))) + (#r(+ s s 0 / s 0) X^(#n(s 0))) + (#r(+ s 0 / s 0) X^(#n(0)))) rem ((#r(+ s 0 / s 0) X^(#n(s s 0))) + (#r(+ s 0 / s 0) X^(#n(0)))) = (#r(+ s s 0 / s 0) X^(#n(s 0))) + (#r(+ s s 0 / s 0) X^(#n(0)))
-  reduce ((#r(+ s 0 / s 0) X^(#n(s s s s 0))) + (#r(+ s s 0 / s 0) X^(#n(s 0))) + (#r(+ s 0 / s 0) X^(#n(0)))) quo ((#r(+ s 0 / s 0) X^(#n(s s 0))) + (#r(+ s 0 / s 0) X^(#n(0))))
-close
+  check degree(- (((#r (+ s 0 / s 0 )X^ #n (s s 0))+ #r (- s 0 / s 0 )X^ #n (s 0 )) rem ((#r (- s 0 / s 0 )X^ #n (0 ))+ #r (+ s s 0 / s 0 )X^ #n (s 0 )))) = #n (0 )
+  reduce degree(- (((#r (+ s 0 / s 0 )X^ #n (s s 0))+ #r (- s 0 / s 0 )X^ #n (s 0 )) rem ((#r (- s 0 / s 0 )X^ #n (0 ))+ #r (+ s s 0 / s 0 )X^ #n (s 0 ))))
+eof
