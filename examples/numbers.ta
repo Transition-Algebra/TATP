@@ -1,0 +1,345 @@
+spec NAT is
+  sorts Zero, NzNat, Nat .
+  op 0 : () -> Zero .
+  op s_ : Zero -> NzNat .
+  op s_ : NzNat -> NzNat .
+  op #n : Zero -> Nat .
+  op #n : NzNat -> Nat .
+
+  vars K, L, M, N : NzNat .
+
+  op s_ : Nat -> NzNat .
+  ax s #n(0) = s 0 .
+  ax s #n(N) = s N .
+
+  op p_ : NzNat -> Nat .
+  ax p s 0 = #n(0) .
+  ax p s N = #n(N) .
+
+  op _+_ : Zero Zero -> Zero [assoc comm] .
+  ax 0 + 0 = 0 .
+  op _+_ : Zero NzNat -> NzNat .
+  ax 0 + N = N .
+  op _+_ : NzNat Zero -> NzNat .
+  ax M + 0 = M .
+  op _+_ : NzNat NzNat -> NzNat [assoc comm] .
+  ax (s 0) + N = s N .
+  ax (s M) + N = s (M + N) .
+  op _+_ : NzNat Nat -> NzNat .
+  ax M + #n(0) = M .
+  ax M + #n(N) = M + N .
+  op _+_ : Nat NzNat -> NzNat .
+  ax #n(0) + N = N .
+  ax #n(M) + N = M + N .
+  op _+_ : Nat Nat -> Nat [assoc comm] .
+  ax #n(0) + #n(0) = #n(0 + 0) .
+  ax #n(0) + #n(N) = #n(0 + N) .
+  ax #n(M) + #n(N) = #n(M + N) .
+
+  op _*_ : Zero Zero -> Zero [assoc comm] .
+  ax 0 * 0 = 0 .
+  op _*_ : Zero NzNat -> Zero .
+  ax 0 * N = 0 .
+  op _*_ : NzNat Zero -> Zero .
+  ax M * 0 = 0 .
+  op _*_ : NzNat NzNat -> NzNat [assoc comm] .
+  ax (s 0) * N = N .
+  ax (s M) * N = (M * N) + N .
+  op _*_ : NzNat Nat -> Nat .
+  ax M * #n(0) = #n(0) .
+  ax M * #n(N) = #n(M * N) .
+  op _*_ : Nat NzNat -> Nat .
+  ax #n(0) * N = #n(0) .
+  ax #n(M) * N = #n(M * N) .
+  op _*_ : Nat Nat -> Nat [assoc comm] .
+  ax #n(0) * #n(0) = #n(0 * 0) .
+  ax #n(0) * #n(N) = #n(0 * N) .
+  ax #n(M) * #n(N) = #n(M * N) .
+
+  op min : Zero Zero -> Zero [assoc comm] .
+  ax min(0, 0) = 0 .
+  op min : Zero NzNat -> Zero .
+  ax min(0, N) = 0 .
+  op min : NzNat Zero -> Zero .
+  ax min(M, 0) = 0 .
+  op min : NzNat NzNat -> NzNat [assoc comm] .
+  ax min(s 0, s 0) = s 0 .
+  ax min(s 0, s N) = s 0 .
+  ax min(s M, s N) = s min(M, N) .
+  op min : Nat NzNat -> Nat .
+  ax min(#n(0), N) = #n(0) .
+  ax min(#n(M), N) = #n(min(M, N)) .
+  op min : NzNat Nat -> Nat .
+  ax min(M, #n(0)) = #n(0) .
+  ax min(M, #n(N)) = #n(min(M, N)) .
+  op min : Nat Nat -> Nat [assoc comm] .
+  ax min(#n(0), #n(0)) = #n(min(0, 0)) .
+  ax min(#n(0), #n(N)) = #n(min(0, N)) .
+  ax min(#n(M), #n(N)) = #n(min(M, N)) .
+
+  op max : Zero Zero -> Zero [assoc comm] .
+  ax max(0, 0) = 0 .
+  op max : Zero NzNat -> NzNat .
+  ax max(0, N) = N .
+  op max : NzNat Zero -> NzNat .
+  ax max(M, 0) = M .
+  op max : NzNat NzNat -> NzNat [assoc comm] .
+  ax max(s 0, s 0) = s 0 .
+  ax max(s 0, s N) = s N .
+  ax max(s M, s N) = s max(M, N) .
+  op max : Nat NzNat -> NzNat .
+  ax max(#n(0), N) = N .
+  ax max(#n(M), N) = max(M, N) .
+  op max : NzNat Nat -> NzNat .
+  ax max(M, #n(0)) = M .
+  ax max(M, #n(N)) = max(M, N) .
+  op max : Nat Nat -> Nat [assoc comm] .
+  ax max(#n(0), #n(0)) = #n(max(0, 0)) .
+  ax max(#n(0), #n(N)) = #n(max(0, N)) .
+  ax max(#n(M), #n(N)) = #n(max(M, N)) .
+
+  op d : Zero Zero -> Zero [comm] .
+  ax d(0, 0) = 0 .
+  op d : Zero NzNat -> NzNat .
+  ax d(0, N) = N .
+  op d : NzNat Zero -> NzNat .
+  ax d(M, 0) = M .
+  op d : NzNat NzNat -> Nat [comm] .
+  ax d(s 0, s 0) = #n(0) .
+  ax d(s 0, s N) = #n(N) .
+  ax d(s M, s N) = d(M, N) .
+  op d : Nat NzNat -> Nat .
+  ax d(#n(0), N) = #n(N) .
+  ax d(#n(M), N) = d(M, N) .
+  op d : NzNat Nat -> Nat .
+  ax d(M, #n(0)) = #n(M) .
+  ax d(M, #n(N)) = d(M, N) .
+  op d : Nat Nat -> Nat [comm] .
+  ax d(#n(0), #n(0)) = #n(d(0, 0)) .
+  ax d(#n(0), #n(N)) = #n(d(0, N)) .
+  ax d(#n(M), #n(N)) = d(M, N) .
+
+  op psub : Zero Zero -> Zero .
+  ax psub(0, 0) = 0 .
+  op psub : Zero NzNat -> Zero .
+  ax psub(0, N) = 0 .
+  op psub : NzNat Zero -> NzNat .
+  ax psub(M, 0) = M .
+  op psub : NzNat NzNat -> Nat .
+  ax psub(s 0, s 0) = #n(0) .
+  ax psub(s 0, s N) = #n(0) .
+  ax psub(s M, s 0) = #n(M) .
+  ax psub(s M, s N) = psub(M, N) .
+  op psub : Nat NzNat -> Nat .
+  ax psub(#n(0), N) = #n(0) .
+  ax psub(#n(M), N) = psub(M, N) .
+  op psub : NzNat Nat -> Nat .
+  ax psub(M, #n(0)) = #n(M) .
+  ax psub(M, #n(N)) = psub(M, N) .
+  op psub : Nat Nat -> Nat .
+  ax psub(#n(0), #n(0)) = #n(psub(0, 0)) .
+  ax psub(#n(0), #n(N)) = #n(psub(0, N)) .
+  ax psub(#n(M), #n(0)) = #n(psub(M, 0)) .
+  ax psub(#n(M), #n(N)) = psub(M, N) .
+
+  op gcd : Zero NzNat -> NzNat .
+  ax gcd(0, N) = N .
+  op gcd : NzNat Zero -> NzNat .
+  ax gcd(M, 0) = M .
+  op gcd : NzNat NzNat -> NzNat .
+  op gcd : NzNat Nat -> NzNat .
+  op gcd : Nat NzNat -> NzNat .
+  ax gcd(M, N) = gcd(d(M, N), N) if max(M, N) = M .
+  ax gcd(M, N) = gcd(M, d(N, M)) if max(M, N) = N .
+  ax gcd(M, #n(0)) = gcd(M, 0) .
+  ax gcd(M, #n(N)) = gcd(M, N) .
+  ax gcd(#n(0), N) = gcd(0, N) .
+  ax gcd(#n(M), N) = gcd(M, N) .
+  op gcd : Nat Nat -> Nat [assoc comm] .
+  ax gcd(#n(0), #n(0)) = #n(0) .
+  ax gcd(#n(0), #n(N)) = #n(gcd(0, N)) .
+  ax gcd(#n(M), #n(N)) = #n(gcd(M, N)) .
+
+  op _quo_ : Zero NzNat -> Zero .
+  ax 0 quo N = 0 .
+  op _quo_ : NzNat NzNat -> Nat .
+  op _quo_ : Nat NzNat -> Nat .
+  ax M quo s 0 = #n(M) .
+  ax M quo s N = #n(0) if max(M, N) = N .
+  ax M quo s N = #n(s (d(M, s N) quo s N)) if max(M, s N) = M .
+  ax #n(0) quo N = #n(0 quo N) .
+  ax #n(M) quo N = M quo N .
+
+  op _rem_ : Zero NzNat -> Zero .
+  ax 0 rem N = 0 .
+  op _rem_ : NzNat NzNat -> Nat .
+  op _rem_ : Nat NzNat -> Nat .
+  ax M rem s 0 = #n(0) .
+  ax M rem s N = #n(M) if max(M, N) = N .
+  ax M rem s N = d(M, s N) rem s N if max(M, s N) = M .
+  ax #n(0) rem N = #n(0 rem N) .
+  ax #n(M) rem N = M rem N .
+
+  op _ceildiv_ : Zero NzNat -> Zero .
+  ax 0 ceildiv N = 0 .
+  op _ceildiv_ : NzNat NzNat -> NzNat .
+  op _ceildiv_ : Nat NzNat -> Nat .
+  ax M ceildiv N = s (psub(M, N) ceildiv N) .
+  ax #n(0) ceildiv N = #n(0 quo N) .
+  ax #n(M) ceildiv N = #n(M ceildiv N) .
+
+  op sign : Nat -> Nat .
+  ax sign(#n(0)) = #n(0) .
+  ax sign(#n(N)) = #n(s 0) .
+endspec
+
+spec INT is
+  including NAT .
+
+  sorts NzInt, Int .
+  ops +_, -_ : NzNat -> NzInt .
+  op #i : Zero -> Int .
+  op #i : NzInt -> Int .
+
+  vars M, N : NzNat .
+  vars I, J : NzInt .
+  var  K : Int .
+
+  op #i : Nat -> Int .
+  ax #i(#n(0)) = #i(0) .
+  ax #i(#n(N)) = #i(+ N) .
+
+  op -_ : NzInt -> NzInt .
+  ax - + N = - N .
+  ax - - N = + N .
+  op -_ : Int -> Int .
+  ax - #i(0) = #i(0) .
+  ax - #i(I) = #i(- I) .
+
+  op _+_ : NzInt NzInt -> Int .
+  ax (+ M) + (+ N) = #i(+ (M + N)) .
+  ax (+ M) + (- N) = #i(0) if M = N .
+  ax (+ M) + (- N) = #i(psub(M, N)) if max(M, s N) = M .
+  ax (+ M) + (- N) = - #i(psub(N, M)) if max(s M, N) = N .
+  ax (- M) + (+ N) = (+ N) + (- M) .
+  ax (- M) + (- N) = #i(- (M + N)) .
+  op _+_ : Int NzInt -> Int .
+  ax #i(0) + J = #i(J) .
+  ax #i(I) + J = I + J .
+  op _+_ : NzInt Int -> Int .
+  ax I + #i(0) = #i(I) .
+  ax I + #i(J) = I + J .
+  op _+_ : Int Int -> Int [assoc comm] .
+  ax #i(0) + K = K .
+  ax #i(I) + K = I + K .
+
+  op _*_ : NzInt NzInt -> NzInt [assoc comm] .
+  ax (+ M) * (+ N) = + (M * N) .
+  ax (+ M) * (- N) = - (M * N) .
+  ax (- M) * (+ N) = - (M * N) .
+  ax (- M) * (- N) = + (M * N) .
+  op _*_ : Int NzInt -> Int .
+  ax #i(0) * J = #i(0) .
+  ax #i(I) * J = #i(I * J) .
+  op _*_ : NzInt Int -> Int .
+  ax I * #i(0) = #i(0) .
+  ax I * #i(J) = #i(I * J) .
+  op _*_ : Int Int -> Int [assoc comm] .
+  ax #i(0) * K = #i(0) .
+  ax #i(I) * K = I * K .
+
+  op abs : NzInt -> NzNat .
+  ax abs(+ N) = N .
+  ax abs(- N) = N .
+  op abs : Int -> Nat .
+  ax abs(#i(0)) = #n(0) .
+  ax abs(#i(I)) = #n(abs(I)) .
+
+  op sign : NzInt -> NzInt .
+  ax sign(+ N) = + s 0 .
+  ax sign(- N) = - s 0 .
+  op sign : Int -> Int .
+  ax sign(#i(0)) = #i(0) .
+  ax sign(#i(I)) = #i(sign(I)) .
+endspec
+
+spec RAT is
+  including INT .
+
+  sorts NzRat, Rat .
+  op _/_ : NzInt NzNat -> NzRat .
+  op #r : Zero -> Rat .
+  op #r : NzRat -> Rat .
+
+  vars I, J, S : NzInt .
+  vars M, N, D : NzNat .
+  vars Q, R : NzRat .
+  vars U, V : Rat .
+
+  op simplify : NzInt NzNat NzNat NzNat -> NzRat .
+  ax simplify(S, M, N, D) = (S * + (M ceildiv D)) / (N ceildiv D) .
+  ax J / N = simplify(sign(J), abs(J), N, gcd(abs(J), N))
+     if sign(d(gcd(abs(J), N), s 0)) = #n(s 0) .
+
+  op _/_ : Int NzNat -> Rat .
+  ax #i(0) / N = #r(0) .
+  ax #i(I) / N = #r(I / N) .
+
+  op _+_ : NzRat NzRat -> Rat .
+  ax (I / M) + (J / N) = (#i(I * (+ N)) + #i(J * (+ M))) / (M * N) .
+  op _+_ : Rat NzRat -> Rat .
+  ax #r(0) + R = #r(R) .
+  ax #r(Q) + R = Q + R .
+  op _+_ : NzRat Rat -> Rat .
+  ax Q + #r(0) = #r(Q) .
+  ax Q + #r(R) = Q + R .
+  op _+_ : Rat Rat -> Rat [assoc comm] .
+  ax #r(0) + U = U .
+  ax #r(Q) + U = Q + U .
+
+  op -_ : NzRat -> NzRat .
+  ax - (J / N) = (- J) / N .
+  op -_ : Rat -> Rat .
+  ax - #r(0) = #r(0) .
+  ax - #r(Q) = #r(- Q) .
+
+  op _*_ : NzRat NzRat -> NzRat [assoc comm] .
+  ax (I / M) * (J / N) = (I * J) / (M * N) .
+  op _*_ : Rat NzRat -> Rat .
+  ax #r(0) * R = #r(0) .
+  ax #r(Q) * R = #r(Q * R) .
+  op _*_ : NzRat Rat -> Rat .
+  ax Q * #r(0) = #r(0) .
+  ax Q * #r(R) = #r(Q * R) .
+  op _*_ : Rat Rat -> Rat [assoc comm] .
+  ax #r(0) * U = #r(0) .
+  ax #r(Q) * U = Q * U .
+
+  op 1/_ : NzRat -> NzRat .
+  ax 1/(J / N) = (sign(J) * (+ N)) / abs(J) .
+
+  op _/_ : NzRat NzRat -> NzRat .
+  ax Q / R = Q * 1/(R) .
+  op _/_ : Rat NzRat -> Rat .
+  ax #r(0) / R = #r(0) .
+  ax #r(Q) / R = #r(Q / R) .
+
+  op _^_ : NzRat NzNat -> NzRat .
+  ax R ^ (s 0) = R .
+  ax R ^ (s N) = R * (R ^ N) .
+  op _^_ : Rat NzNat -> Rat .
+  ax #r(0) ^ N = #r(0) .
+  ax #r(R) ^ N = #r(R ^ N) .
+  op _^_ : NzRat Nat -> NzRat .
+  ax R ^ #n(0) = + s 0 / s 0 .
+  ax R ^ #n(N) = R ^ N .
+  op _^_ : Rat Nat -> Rat .
+  ax U ^ #n(0) = #r(+ s 0 / s 0) .
+  ax U ^ #n(N) = U ^ N .
+
+  op sign : NzRat -> NzInt .
+  ax sign(J / N) = sign(J) .
+  op sign : Rat -> Int .
+  ax sign(#r(0)) = #i(0) .
+  ax sign(#r(R)) = #i(sign(R)) .
+endspec
