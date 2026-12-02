@@ -1,0 +1,12 @@
+load rat-polynomial.ta
+
+open RAT-POLYNOMIAL
+  let p : RatPolynomial
+  suppose p = (#r(+ s 0 / s 0) X^(#n(s s 0))) + (#r(- s 0 / s 0) X^(#n(s 0 )))
+  let q : RatPolynomial
+  suppose q = (#r(- s 0 / s 0) X^(#n(0))) + (#r(+ s s 0 / s 0) X^(#n(s 0)))
+
+  check degree(p rem q) = #n (0 )
+  red degree(p rem q)
+  reduce degree(p rem q)
+close
