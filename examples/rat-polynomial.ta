@@ -1,0 +1,172 @@
+load numbers.ta
+
+spec RAT-POLYNOMIAL is
+  including RAT .
+
+  sort RatPolynomial .
+  op _X^_ : Rat Nat -> RatPolynomial .
+
+  vars M, N, K : NzNat .
+  vars #M, #N, #K : Nat .
+  vars I, J : NzInt .
+  vars A, B, X : Rat .
+  vars P, Q, R : RatPolynomial .
+
+  ax #r(0) X^(#n(N)) = #r(0) X^(#n(0)) .
+
+  op _+_ : RatPolynomial RatPolynomial -> RatPolynomial [assoc comm] .
+  ax P + (#r(0) X^(#n(0))) = P .
+  ax (A X^(#N)) + (B X^(#N)) = (A + B) X^(#N) .
+
+  op __ : RatPolynomial Rat -> Rat .
+  ax (A X^(#N))(X) = A * (X ^ #N) .
+  ax (P + Q)(X) = (P(X)) + (Q(X)) .
+
+  op -_ : RatPolynomial -> RatPolynomial .
+  ax - (A X^(#N)) = (- A) X^(#N) .
+  ax - (P + Q) = (- P) + (- Q) .
+
+  op _-_ : RatPolynomial RatPolynomial -> RatPolynomial .
+  ax P - Q = P + (- Q) .
+
+  op _*_ : RatPolynomial RatPolynomial -> RatPolynomial [assoc comm] .
+  ax (A X^(#M)) * (B X^(#N)) = (A * B) X^(#M + #N) .
+  ax P * (Q + R) = (P * Q) + (P * R) .
+
+  op dbound : RatPolynomial -> Nat .
+  ax dbound(#r(0) X^(#N)) = #n(0) .
+  ax dbound(#r(I / M) X^(#N)) = #N .
+  ax dbound(P + Q) = max(dbound(P), dbound(Q)) .
+
+  op coefficient : RatPolynomial Nat -> Rat .
+  ax coefficient(A X^(#N), #K) = A if #N = #K .
+  ax coefficient(A X^(#N), #K) = #r(0) if sign(d(#N, #K)) = #n(s 0) .
+  ax coefficient(P + Q, #K) = coefficient(P, #K) + coefficient(Q, #K) .
+
+  op degree : RatPolynomial -> Nat .
+  op degree : RatPolynomial Nat -> Nat .
+  ax degree(P) = degree(P, dbound(P)) .
+  ax degree(P, #n(0)) = #n(0) .
+  ax degree(P, #n(K)) = degree(P, p K) if coefficient(P, #n(K)) = #r(0) .
+  ax degree(P, #n(K)) = #n(K) if abs(sign(coefficient(P, #n(K)))) = #n(s 0) .
+
+  op lc : RatPolynomial -> Rat .
+  ax lc(P) = coefficient(P, degree(P)) .
+
+  op derivative : RatPolynomial -> RatPolynomial .
+  ax derivative(A X^(#n(0))) = #r(0) X^(#n(0)) .
+  ax derivative(A X^(#n(N))) = (A * (+ N / s 0)) X^(p N) .
+  ax derivative(P + Q) = derivative(P) + derivative(Q) .
+
+  op s : RatPolynomial Rat Nat -> RatPolynomial .
+  ax s(P, #r(0), #K) = #r(0) X^(#n(0)) .
+  ax s(P, #r(J / N), #K) = (lc(P) * 1/(J / N)) X^(psub(degree(P), #K)) .
+
+  op _quo_ : RatPolynomial RatPolynomial -> RatPolynomial .
+  ax P quo Q = #r(0) X^(#n(0)) if lc(Q) = #r(0) .
+  ax P quo Q = #r(0) X^(#n(0)) if lc(P) = #r(0) .
+  ax P quo Q = #r(0) X^(#n(0)) if psub(s degree(P), degree(Q)) = #n(0) .
+  ax P quo Q
+     = s(P, lc(Q), degree(Q)) + ((P - (s(P, lc(Q), degree(Q)) * Q)) quo Q)
+     if abs(sign(lc(P))) = #n(s 0) and abs(sign(lc(Q))) = #n(s 0)
+        and psub(degree(Q), degree(P)) = #n(0) .
+
+  op _rem_ : RatPolynomial RatPolynomial -> RatPolynomial .
+  ax P rem Q = P if lc(Q) = #r(0) .
+  ax P rem Q = P if lc(P) = #r(0) .
+  ax P rem Q = P if psub(s degree(P), degree(Q)) = #n(0) .
+  ax P rem Q = (P - (s(P, lc(Q), degree(Q)) * Q)) rem Q
+     if abs(sign(lc(P))) = #n(s 0) and abs(sign(lc(Q))) = #n(s 0)
+        and psub(degree(Q), degree(P)) = #n(0) .
+
+  op gcd : RatPolynomial RatPolynomial -> RatPolynomial [assoc comm] .
+  ax gcd(P, Q) = P if lc(Q) = #r(0) .
+  ax gcd(P, Q) = gcd(Q, P rem Q)
+     if psub(degree(Q), degree(P)) = #n(0) and abs(sign(lc(Q))) = #n(s 0) .
+
+  op monic : RatPolynomial -> RatPolynomial .
+  ax monic(P) = P if lc(P) = #r(0) .
+  ax monic(P) = s(#r(+ s 0 / s 0) X^(#n(0)), lc(P), #n(0)) * P
+     if abs(sign(lc(P))) = #n(s 0) .
+endspec
+
+spec RAT-LIST is
+  including RAT .
+
+  sort RatList .
+  op nil : () -> RatList .
+  op Item : Rat -> RatList .
+  op __ : RatList RatList -> RatList [assoc id: (nil)] .
+
+  vars R, Q : NzRat .
+  vars #R, #Q : Rat .
+  var  RL : RatList .
+
+  op drop-zeros : RatList -> RatList .
+  ax drop-zeros(nil) = nil .
+  ax drop-zeros(Item(#r(0)) RL) = drop-zeros(RL) .
+  ax drop-zeros(Item(#r(R)) RL) = Item(#r(R)) drop-zeros(RL) .
+
+  op sc : Rat Rat -> Nat .
+  ax sc(#R, #Q) = #n(s 0) if sign(#R) * sign(#Q) = #i(- s 0) .
+  ax sc(#R, #Q) = #n(0)
+     if sign(#R) * sign(#Q) = #i(0)
+        and abs(sign(#R)) + abs(sign(#Q)) = #n(0) .
+  ax sc(#R, #Q) = #n(s 0)
+     if sign(#R) * sign(#Q) = #i(0)
+        and abs(sign(#R)) + abs(sign(#Q)) = #n(s 0) .
+  ax sc(#R, #Q) = #n(0) if sign(#R) * sign(#Q) = #i(+ s 0) .
+
+  op sign-changes : RatList -> Nat .
+  ax sign-changes(nil) = #n(0) .
+  ax sign-changes(Item(#R)) = #n(0) .
+  ax sign-changes(Item(#R) Item(#Q) RL)
+     = sc(#R, #Q) + sign-changes(Item(#Q) RL) .
+endspec
+
+spec RP-LIST is
+  including RAT-POLYNOMIAL .
+  including RAT-LIST .
+
+  sort RPList .
+  op nil : () -> RPList .
+  op Item : RatPolynomial -> RPList .
+  op __ : RPList RPList -> RPList [assoc id: (nil)] .
+
+  var #X : Rat .
+  var P : RatPolynomial .
+  var RPL : RPList .
+
+  op map : RPList Rat -> RatList .
+  ax map(nil, #X) = nil .
+  ax map(Item(P) RPL, #X) = Item(P(#X)) map(RPL, #X) .
+endspec
+
+spec STURM-CHAIN is
+  including RP-LIST .
+
+  vars A, B : Rat .
+  vars P, Q, R : RatPolynomial .
+  var  RPL : RPList .
+
+  op Sturm-chain : RPList -> RPList .
+  op Sturm-continuation : RatPolynomial RatPolynomial -> RPList .
+  ax Sturm-chain(nil) = nil .
+  ax Sturm-chain(Item(P)) = Sturm-chain(Item(P) Item(derivative(P))) .
+  ax Sturm-chain(RPL Item(P) Item(Q))
+     = RPL Item(P) Sturm-continuation(Q, - (P rem Q)) .
+  ax Sturm-continuation(Q, R) = Item(Q) if lc(R) = #r(0) .
+  ax Sturm-continuation(Q, R)
+     = Sturm-chain(Item(Q) Item(R)) if abs(sign(lc(R))) = #n(s 0) .
+
+  op sfp-roots : RatPolynomial Rat Rat -> Nat .
+  ax sfp-roots(P, A, B)
+     = psub(sign-changes(map(Sturm-chain(Item(P)), A)),
+            sign-changes(map(Sturm-chain(Item(P)), B)))
+       + psub(s 0, abs(sign(P(A))))
+       + psub(s 0, abs(sign(P(B)))) .
+
+  op roots : RatPolynomial Rat Rat -> Nat .
+  ax roots(P, A, B)
+     = sfp-roots(monic(P quo gcd(P, derivative(P))), A, B) .
+endspec
