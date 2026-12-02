@@ -49,41 +49,17 @@ spec ORDERED-FIELD is `` with loose semantics
   ax max(x, y) = x if x =(>=)> y .
 endspec
 
-spec NAT is `` with tight semantics
-  sort Nat .
-  op 0 : () -> Nat .
-  op s_ : Nat -> Nat .
-endspec
-
-spec NAT-OPS is `` with tight semantics
-  including NAT . `` in protecting mode
-  vars m, n : Nat .
-  op _+_ : Nat Nat -> Nat [assoc comm] .
-  ax 0 + n = n .
-  ax (s m) + n = s (m + n) .
-  op _*_ : Nat Nat -> Nat [assoc comm] .
-  ax 0 * n = 0 .
-  ax (s m) * n = (m * n) + n .
-  op max : Nat Nat -> Nat [assoc comm] .
-  ax max(0, n) = n .
-  ax max(s m, s n) = s max(m, n) .
-  op _^_ : Nat Nat -> Nat .
-  ax n ^ 0 = s 0 .
-  ax n ^ (s m) = n * (n ^ m) .
-  op rem2 : Nat -> Nat .
-  ax rem2(0) = 0 .
-  ax rem2(s 0) = s 0 .
-  ax rem2(s s n) = rem2(n) .
-endspec
+load numbers.ta
 
 spec FIELD-OPS is `` with tight semantics
   including FIELD . `` in protecting mode
-  including NAT-OPS . `` in protecting mode
+  including NAT . `` in protecting mode
   var x : F .
-  var n : Nat .
+  var nzn : NzNat .
   op _^_ : F Nat -> F .
-  ax x ^ 0 = nz(1) .
-  ax x ^ (s n) = x * (x ^ n) .
+  ax x ^ #n(0) = nz(1) .
+  ax x ^ #n(s 0) = x .
+  ax x ^ #n(s nzn) = x * (x ^ #n(nzn)) .
 endspec
 
 spec POLYNOMIAL is `` with tight semantics
@@ -93,9 +69,10 @@ spec POLYNOMIAL is `` with tight semantics
   op _+_ : Polynomial Polynomial -> Polynomial [assoc comm] .
   vars p, q, r : Polynomial .
   vars a, b, x : F .
-  vars m, n : Nat .
-  ax 0 X^ (s n) = 0 X^ 0 .
-  ax p + (0 X^ 0) = p .
+  var  nzn : NzNat .
+  vars m, n, k : Nat .
+  ax 0 X^ #n(nzn) = 0 X^ #n(0) .
+  ax p + (0 X^ #n(0)) = p .
   ax (a X^ n) + (b X^ n) = (a + b) X^ n .
   op -_ : Polynomial -> Polynomial .
   ax - (a X^ n) = (- a) X^ n .
@@ -106,10 +83,14 @@ spec POLYNOMIAL is `` with tight semantics
   op __ : Polynomial F -> F .
   ax (a X^ n)(x) = a * (x ^ n) .
   ax (p + q)(x) = (p(x)) + (q(x)) .
+  op coefficient : Polynomial Nat -> F .
+  ax coefficient(a X^ n, k) = a if n = k .
+  ax coefficient(a X^ n, k) = 0 if not n = k .
+  ax coefficient(p + q, k) = coefficient(p, k) + coefficient(q, k) .
   op degree : Polynomial -> Nat .
-  ax degree(a X^ n) = 0 if a = 0 .
-  ax degree(a X^ n) = n if not a = 0 .
-  ax degree(p + q) = max(degree(p), degree(q)) .
+  ax degree(p) = n
+     if not coefficient(p, n) = 0
+        and (forall {k:Nat} max(#n(s n), k) = k implies coefficient(p, k) = 0) .
 endspec
 
 spec REAL-CLOSED-FIELD is `` with loose semantics
@@ -118,5 +99,5 @@ spec REAL-CLOSED-FIELD is `` with loose semantics
   var y : F .
   var p : Polynomial .
   ax 0 =(<=)> y implies (exists {x:F} y = x * x) .
-  ax rem2(degree(p)) = s 0 implies (exists {x:F} p(x) = 0) .
+  ax degree(p) rem (s s 0) = #n(s 0) implies (exists {x:F} p(x) = 0) .
 endspec
