@@ -316,6 +316,7 @@ fmod TA/CMD is
   sort Cmd{TA} .
   op Cmd[_]{let_} : TA ATerm -> Cmd{TA} [ctor] .
   op Cmd[_]{reduce_} : TA ATerm -> Cmd{TA} [ctor] .
+  op Cmd[_]{red_} : TA ATerm -> Cmd{TA} [ctor] .
   op Cmd[_]{check_} : TA ATerm -> Cmd{TA} [ctor] .
   op Cmd[_]{echeck_using_} : TA ATerm QidList -> Cmd{TA} [ctor] .
   op Cmd[_]{icheck_by induction on_using_and_} : TA ATerm Qid QidList QidList -> Cmd{TA} [ctor] .

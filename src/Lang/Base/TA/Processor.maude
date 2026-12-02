@@ -115,6 +115,16 @@ mod TA/PROCESSOR { P :: PID } is
       /\ R := rewrite-bound(L, Atts)
       /\ RP := reduce(L, plain-term(T), M, Horn-clauses(FDS), C, R) .
 
+  crl [TA:red] :
+    < $[P] : PROC | executing I command, Atts >
+    do($[P], Cmd[L]{red T}, SB)
+   => < $[P] : PROC | running, Atts >
+    processed(I, $[P], log('Reducing) '\s
+      (print term T given term-grammar(SB)) '\n
+      mk-page('Result: '\s printf(L, RP, spaced('\! ': '\o), M)))
+   if M := fmod(qid(name(P)), SB)
+      /\ RP := metaReduce(eq-mod(qid(name(P)), SB), plain-term(T)) .
+
   crl [TA:check] :
     < $[P] : PROC | executing I command, Atts >
     do($[P], Cmd[L]{check E}, SB)

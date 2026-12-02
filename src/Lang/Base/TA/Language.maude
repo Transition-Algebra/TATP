@@ -249,6 +249,7 @@ fmod TA/LANGUAGE is
           |  "suppose_" : 'Sentence [format('b 'so 'd)]
           |  "suppose_[_]" : 'Sentence 'NeAttrList [format ('! 'so 's! 'o '! 'o)]
           |  "reduce_" : 'Term [format('b 'so 'd)]
+          |  "red_" : 'Term [format('b 'so 'd)]
           |  "check_" : 'Sentence [format('b 'so 'd)]
           |  "echeck_using_" : 'Sentence 'LabelList [format('b 'so 'sb 'so 'd)]
           |  "echeck_using(_)" : 'Sentence 'LabelList [format('b 'so 'sb 'd 'so 'b 'o)]
@@ -510,6 +511,8 @@ fmod TA/READ is
    = Cmd[L]{let {'ax_`[_`][E, AtL] : 'Declaration}} .
   eq read-cmd(L, {'reduce_[T] : 'Command})
    = Cmd[L]{reduce T} .
+  eq read-cmd(L, {'red_[T] : 'Command})
+   = Cmd[L]{red T} .
   eq read-cmd(L, {'check_[E] : 'Command})
    = Cmd[L]{check E} .
   eq read-cmd(L, {'echeck_using_[E, LbL] : 'Command})
@@ -1254,6 +1257,9 @@ fmod TA/PARSING is
 
   eq analyse L command {'reduce_[$T] : 'Command}
    = try { 'reduce_[analyse L term ($T)] : 'Command } .
+
+  eq analyse L command {'red_[$T] : 'Command}
+   = try { 'red_[analyse L term ($T)] : 'Command } .
 
   eq analyse L command {'check_[$E] : 'Command}
    = try { 'check_[analyse L sentence ($E)] : 'Command } .
