@@ -248,6 +248,23 @@ spec INT is
   ax #i(0) * K = #i(0) .
   ax #i(I) * K = I * K .
 
+  op min : NzInt NzInt -> NzInt [assoc comm] .
+  ax min(+ M, + N) = + min(M, N) .
+  ax min(- M, + N) = - M .
+  ax min(- M, - N) = - max(M, N) .
+  op min : Int NzInt -> Int .
+  ax min(#i(0), + N) = #i(0) .
+  ax min(#i(0), - N) = #i(- N) .
+  ax min(#i(I), J) = #i(min(I, J)) .
+  op min : NzInt Int -> Int .
+  ax min(+ M, #i(0)) = #i(0) .
+  ax min(- M, #i(0)) = #i(- M) .
+  ax min(I, #i(J)) = #i(min(I, J)) .
+  op min : Int Int -> Int [assoc comm] .
+  ax min(#i(0), #i(0)) = #i(0) .
+  ax min(#i(0), #i(J)) = min(#i(0), J) .
+  ax min(#i(I), #i(J)) = #i(min(I, J)) .
+
   op abs : NzInt -> NzNat .
   ax abs(+ N) = N .
   ax abs(- N) = N .
@@ -336,6 +353,36 @@ spec RAT is
   op _^_ : Rat Nat -> Rat .
   ax U ^ #n(0) = #r(+ s 0 / s 0) .
   ax U ^ #n(N) = U ^ N .
+
+  op min : NzRat NzRat -> NzRat [assoc comm] .
+  ax min(I / M, J / N) = I / M if min(I * (+ N), J * (+ M)) = I * (+ N) .
+  ax min(I / M, J / N) = J / N if min(I * (+ N), J * (+ M)) = J * (+ N) .
+  op min : Rat NzRat -> Rat .
+  ax min(#r(0), J / N) = min(#i(0), J) / N .
+  ax min(#r(I / M), J / N) = #r(min(I / M, J / N)) .
+  op min : NzRat Rat -> Rat .
+  ax min(I / M, #r(0)) = min(I, #i(0)) / M .
+  ax min(I / M, #r(J / N)) = #r(min(I / M, J / N)) .
+  op min : Rat Rat -> Rat .
+  ax min(#r(0), #r(0)) = #r(0) .
+  ax min(#r(0), #r(J / N)) = min(#r(0), J / N) .
+  ax min(#r(I / M), #r(J / N)) = #r(min(I / M, J / N)) .
+
+  ax min(+ M, + N) = + min(M, N) .
+  ax min(- M, + N) = - M .
+  ax min(- M, - N) = - max(M, N) .
+  op min : Int NzInt -> Int .
+  ax min(#i(0), + N) = #i(0) .
+  ax min(#i(0), - N) = #i(- N) .
+  ax min(#i(I), J) = #i(min(I, J)) .
+  op min : NzInt Int -> Int .
+  ax min(+ M, #i(0)) = #i(0) .
+  ax min(- M, #i(0)) = #i(- M) .
+  ax min(I, #i(J)) = #i(min(I, J)) .
+  op min : Int Int -> Int [assoc comm] .
+  ax min(#i(0), #i(0)) = #i(0) .
+  ax min(#i(0), #i(J)) = min(#i(0), J) .
+  ax min(#i(I), #i(J)) = #i(min(I, J)) .
 
   op sign : NzRat -> NzInt .
   ax sign(J / N) = sign(J) .

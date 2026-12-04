@@ -3,6 +3,9 @@ load fun.ta
 spec MOTION is `` with loose semantics
   including RCF-FUN . `` in protecting mode
 
+  vars S, S', T, D, Z : F .
+  var  P : FF .
+
   `` Tasks  ....................................................................
   sort Name .
   op move : () -> Name .
@@ -20,13 +23,18 @@ spec MOTION is `` with loose semantics
   ax exists {F2:F->FF} d(map(W)) = just F2 .
 
   op hold-position : FF -> Trajectory .
-  var P : FF .
   ax map(hold-position(P)) = const(P) .
 
   `` Compute the position at a given time T on a trajectory W
   op __ : Trajectory F -> FF .
-  var T : F .
   ax W(T) = map(W)(T) .
+
+  `` Check if two trajectories collide on a given interval
+  op collision : Trajectory Trajectory F F -> Nat .
+  ax collision(W, M, S, T) = #n(0)
+     if (forall {x:F} S =(<=)> x and x =(<=)> T implies not W(x) = M(x)) .
+  ax collision(W, M, S, T) = #n(s 0)
+     if (exists {x:F} S =(<=)> x and x =(<=)> T and W(x) = M(x)) .
 
   `` Vehicles  .................................................................
   sort VehicleSet .
@@ -44,9 +52,7 @@ spec MOTION is `` with loose semantics
   op move : Trajectory F -> Action .
 
   `` Auxiliary operations  .....................................................
-  vars S, S', D : F .
   vars VN, TN : Name .
-  var W : Trajectory .
   vars VS, VS', VS1, VS2 : VehicleSet .
   var TkL : TaskList .
 
@@ -65,25 +71,21 @@ spec MOTION is `` with loose semantics
 
   `` Count how many vehicles in a given set have trajectories that
   `` collide with a given trajectory G in a time interval (S, S+D)
-  op colliding-trajectories : F F VehicleSet Trajectory -> F .
-  ax colliding-trajectories(S, D, empty, M) = 0 .
-  ax colliding-trajectories(S, D, Vehicle(VN, W, T), M) = 0 if
-     (forall {x:F} 0 =(<=)> x and x =(<=)> min(D, T) implies
-                   not W(S + x) = M(S + x)) .
-  ax colliding-trajectories(S, D, Vehicle(VN, W, T), M) = nz(1) if
-     (exists {x:F} 0 =(<=)> x and x =(<=)> min(D, T) and
-                   W(S + x) = M(S + x)) .
-  ax colliding-trajectories(S, D, VS1 VS2, M)
-     = colliding-trajectories(S, D, VS1, M)
-     + colliding-trajectories(S, D, VS2, M) .
+  op colliding-trajectories : VehicleSet Trajectory F F -> Nat .
+  ax colliding-trajectories(empty, M, S, D) = #n(0) .
+  ax colliding-trajectories(Vehicle(VN, W, T), M, S, D)
+     = collision(W, M, S, S + min(D, T)) .
+  ax colliding-trajectories(VS1 VS2, M, S, D)
+     = colliding-trajectories(VS1, M, S, D)
+     + colliding-trajectories(VS2, M, S, D) .
 
   `` Count the pair sets of vehicles that have colliding trajectories
-  op colliding-trajectories : Config -> F .
-  ax colliding-trajectories(Config(S, empty, TkL)) = 0 .
-  ax colliding-trajectories(Config(S, Vehicle(VN, W, T), TkL)) = 0 .
+  op colliding-trajectories : Config -> Nat .
+  ax colliding-trajectories(Config(S, empty, TkL)) = #n(0) .
+  ax colliding-trajectories(Config(S, Vehicle(VN, W, T), TkL)) = #n(0) .
   ax colliding-trajectories(Config(S, Vehicle(VN, W, T) VS, TkL))
-    = colliding-trajectories(S, T, VS, W)
-    + colliding-trajectories(Config(S, VS, TkL)) .
+     = colliding-trajectories(VS, W, S, T)
+       + colliding-trajectories(Config(S, VS, TkL)) .
 
   `` System dynamics  ..........................................................
   `` Time advancement
@@ -96,40 +98,101 @@ spec MOTION is `` with loose semantics
   ax Config(S, Vehicle(VN, W, 0) VS, Task(TN, P, T) TkL)
      =(exe)> Config(S, Vehicle(TN, hold-position(P), T) VS, TkL)
      if  W(S) = P
-     and colliding-trajectories(S, T, VS, hold-position(P)) = 0 .
+     and colliding-trajectories(VS, hold-position(P), S, T) = #n(0) .
 
   ax Config(S, Vehicle(VN, W, 0), Task(TN, P, T) TkL)
      =(exe)> Config(S, Vehicle(TN, hold-position(P), T), TkL)
      if  W(S) = P .
 
   `` Movement
-  ax Config(S, Vehicle(VN, W, 0) VS, TkL)
+  ax Config(S, Vehicle(VN, W, Z) VS, TkL)
      =(move(M, T))> Config(S, Vehicle(move, M, T) VS, TkL)
-     if colliding-trajectories(S, T, VS, M) = 0 .
+     if Z = 0 and W(S) = M(S) and colliding-trajectories(VS, M, S, T) = #n(0) .
 
-  ax Config(S, Vehicle(VN, W, 0), TkL)
-     =(move(M, T))> Config(S, Vehicle(move, M, T), TkL) .
+  ax Config(S, Vehicle(VN, W, Z), TkL)
+     =(move(M, T))> Config(S, Vehicle(move, M, T), TkL)
+     if Z = 0 and W(S) = M(S) .
 
   `` Properties  ...............................................................
-  ax forall {K1:Config, K2:Config} K1 =(cont(D))> K2
-       implies colliding-trajectories(K2) =(<=)> colliding-trajectories(K1) .
-  ax forall {K1:Config, K2:Config} K1 =(exe)> K2
-       implies colliding-trajectories(K2) =(<=)> colliding-trajectories(K1) .
-  ax forall {K1:Config, K2:Config} K1 =(move(M, T))> K2
-       implies colliding-trajectories(K2) =(<=)> colliding-trajectories(K1) .
+  ax forall {K1:Config, K2:Config} K1 =(cont(D))> K2 implies
+       psub(colliding-trajectories(K2), colliding-trajectories(K1)) = #n(0) .
+  ax forall {K1:Config, K2:Config} K1 =(exe)> K2 implies
+       psub(colliding-trajectories(K2), colliding-trajectories(K1)) = #n(0) .
+  ax forall {K1:Config, K2:Config} K1 =(move(M, T))> K2 implies
+       psub(colliding-trajectories(K2), colliding-trajectories(K1)) = #n(0) .
 endspec
 
-open MOTION
-  let w1, to-A : Trajectory
-  let s0, ttA, put : F
-  let A, B : FF
-  let idle, pick-up-X, let-go-X : Name
-  suppose map(to-A)(s0 + ttA) = A
-  
-  check Config(s0, Vehicle(idle, w1, 0), Task(pick-up-X, A, put)) =(move(to-A, ttA))> Config(s0, Vehicle(move, to-A, ttA), Task(pick-up-X, A, put))
-  check Config(s0, Vehicle(move, to-A, ttA), Task(pick-up-X, A, put)) =(cont(ttA))> Config(s0 + ttA, Vehicle(move, to-A, 0), Task(pick-up-X, A, put))
-  check Config(s0 + ttA, Vehicle(move, to-A, 0), Task(pick-up-X, A, put)) =(exe)> Config(s0 + ttA, Vehicle(pick-up-X, hold-position(A), put), nil)
-  check Config(s0 + ttA, Vehicle(pick-up-X, hold-position(A), put), nil) =(cont(put))> Config(s0 + ttA + put, Vehicle(pick-up-X, hold-position(A), 0), nil)
+load rat-polynomial.ta
 
-  check Config(s0, Vehicle(idle, w1, 0), Task(pick-up-X, A, put)) =(move(to-A, ttA));(cont(ttA));(exe);(cont(put))> Config(s0 + ttA + put, Vehicle(pick-up-X, hold-position(A), 0), nil)
+spec RP-TRAJECTORIES is
+  including MOTION .
+  including STURM-CHAIN .
+
+  vars A, B : NzRat .
+  vars S, T, X, Y : Rat .
+  vars XP, XP1, XP2, YP, YP1, YP2 : RatPolynomial .
+
+  op #f : NzRat -> MG .
+  ax #f(A) * #f(B) = #f(A * B) .
+  ax 1/ #f(A) = #f(1/ A) .
+  op #f : Rat -> F .
+  ax #f(X) + #f(Y) = #f(X + Y) .
+  ax - #f(X) = #f(- X) .
+  ax min(#f(X), #f(Y)) = #f(min(X, Y)) .
+
+  op #t : RatPolynomial RatPolynomial -> Trajectory .
+  ax map(#t(XP, YP))(#f(T)) = < #f(XP(T)) #f(YP(T)) > .
+  ax hold-position(< #f(X) #f(Y) >) = #t(X X^(#n(0)), Y X^(#n(0))) .
+
+  ax collision(#t(XP1, YP1), #t(XP2, YP2), #f(S), #f(T))
+     = sign(roots(monic(gcd(XP1 - XP2, YP1 - YP2)), S, T)) .
+endspec
+
+open RP-TRAJECTORIES
+  let 0, 1, 2 : Nat
+  suppose (0).Nat = #n((0).Zero)
+  suppose (1).Nat = #n(s (0).Zero)
+  suppose (2).Nat = #n(s s (0).Zero)
+  let -3/2, -1, -1/3, 0, 1/2, 1, 2, 3, 4/3, 5/3 : Rat
+  suppose -3/2 = #r(- s s s (0).Zero / s s (0).Zero)
+  suppose -1 = #r(- s (0).Zero / s (0).Zero)
+  suppose -1/3 = #r(- s (0).Zero / s s s (0).Zero)
+  suppose (0).Rat = #r((0).Zero)
+  suppose 1/2 = #r(+ s (0).Zero / s s (0).Zero)
+  suppose (1).Rat = #r(+ s (0).Zero / s (0).Zero)
+  suppose (2).Rat = #r(+ s s (0).Zero / s (0).Zero)
+  suppose 3 = #r(+ s s s (0).Zero / s (0).Zero)
+  suppose 4/3 = #r(+ s s s s (0).Zero / s s s (0).Zero)
+  suppose 5/3 = #r(+ s s s s s (0).Zero / s s s (0).Zero)
+  suppose (0).F = #f(0)
+  let 1 : F
+  suppose (1).F = #f(1)
+  let 1/2, 2, 3 : F
+  suppose (1/2).F = #f(1/2)
+  suppose (2).F = #f(#r(+ s s (0).Zero / s (0).Zero))
+  suppose (3).F = #f(#r(+ s s s (0).Zero / s (0).Zero))
+
+  let toA : Trajectory
+  suppose toA = #t((-1 X^(2)) + (3 X^(1)), (-1/3 X^(2)) + (5/3 X^(1)))
+  let toB : Trajectory
+  suppose toB = #t((1/2 X^(2)) + (-3/2 X^(1)) + (2 X^(0)), (1 X^(1)))
+  let toC : Trajectory
+  suppose toC = #t((-1 X^(2)) + (1 X^(1)) + (2 X^(0)), (-1/3 X^(2)) + (1 X^(1)) + (4/3 X^(0)))
+
+  let idle, doA, doB, doC : Name
+
+  let P, Q, A, B, C : FF
+  suppose P = < 0 0 >
+  suppose Q = < 2 0 >
+  suppose A = < 2 2 >
+  suppose B = < 1 2 >
+  suppose C = < 0 2 >
+
+  check (Config(0, Vehicle(idle, hold-position(P), 0) Vehicle(idle, hold-position(Q), 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
+         =(move(toA, 2))>
+         Config(0, Vehicle(move, toA, 2) Vehicle(idle, hold-position(Q), 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1)))
+
+  check (Config(0, Vehicle(idle, hold-position(P), 0) Vehicle(idle, hold-position(Q), 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
+         =(move(toA, 2));(move(toB,2))>
+         Config(0, Vehicle(move, toA, 2) Vehicle(move, toB, 2), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1)))
 close
