@@ -33,7 +33,7 @@ fmod OP-DECL-SET is
   var  QIS : QidSet .
   vars TPL A : TypeList .
   vars TP S : Type .
-  var  AtS : AttrSet .
+  vars AtS AtS' : AttrSet .
   var  OD : OpDecl .
   var  RODS ODS ODS' : OpDeclSet .
   vars ODL ODL1 ODL2 : OpDeclList .
@@ -149,6 +149,12 @@ fmod OP-DECL-SET is
   eq ctors(op QI : TPL -> TP [ctor AtS] . ODS)
    = (op QI : TPL -> TP [ctor AtS] .) ctors(ODS) .
   eq ctors(ODS) = none [owise] .
+
+  *** add attributes  - - - - - - - - - - - - - - - - - - - - - - - - - - - - --
+  op add-attrs : OpDeclSet Qid TypeList Type AttrSet -> OpDeclSet .
+  eq add-attrs(op QI : TPL -> TP [AtS] . ODS, QI, TPL, TP, AtS')
+   = (op QI : TPL -> TP [AtS AtS'] .) add-attrs(ODS, QI, TPL, TP, AtS') .
+  eq add-attrs(ODS, QI, TPL, TP, AtS') = ODS [owise] .
 endfm
 
 ********************************************************************************

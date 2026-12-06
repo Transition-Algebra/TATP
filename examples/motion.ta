@@ -3,12 +3,12 @@ load fun.ta
 spec MOTION is `` with loose semantics
   including RCF-FUN . `` in protecting mode
 
-  vars S, S', T, D, Z : F .
+  vars S, S', T, T1, T2, D, Z : F .
   var  P : FF .
 
   `` Tasks  ....................................................................
   sort Name .
-  op move : () -> Name .
+  ops idle, move : () -> Name .
 
   sort TaskList .
   op nil : () -> TaskList .
@@ -19,7 +19,7 @@ spec MOTION is `` with loose semantics
   sort Trajectory .
   `` Every trajectory corresponds to a differentiable function of type F->FF
   op map : Trajectory -> F->FF .
-  vars W, M : Trajectory .
+  vars W, W1, W2, M : Trajectory .
   ax exists {F2:F->FF} d(map(W)) = just F2 .
 
   op hold-position : FF -> Trajectory .
@@ -40,7 +40,7 @@ spec MOTION is `` with loose semantics
   sort VehicleSet .
   op empty : () -> VehicleSet .
   op Vehicle : Name Trajectory F -> VehicleSet .
-  op __ : VehicleSet VehicleSet -> VehicleSet [assoc comm] .
+  op __ : VehicleSet VehicleSet -> VehicleSet [assoc comm id: (empty)] .
 
   `` Configurations and actions (labels for reconfigurations)  .................
   sort Config .
@@ -50,9 +50,10 @@ spec MOTION is `` with loose semantics
   op cont : F -> Action .
   op exe : () -> Action .
   op move : Trajectory F -> Action .
+  op idle : FF F -> Action .
 
   `` Auxiliary operations  .....................................................
-  vars VN, TN : Name .
+  vars VN, VN1, VN2, TN : Name .
   vars VS, VS', VS1, VS2 : VehicleSet .
   var TkL : TaskList .
 
@@ -67,7 +68,8 @@ spec MOTION is `` with loose semantics
   op tmin : VehicleSet -> F .
   ax tmin(empty) = 0 .
   ax tmin(Vehicle(VN, W, T)) = T .
-  ax tmin(VS1 VS2) = min(tmin(VS1), tmin(VS2)) .
+  ax tmin(Vehicle(VN1, W1, T1) Vehicle(VN2, W2, T2) VS)
+     = min(T1, tmin(Vehicle(VN2, W2, T2) VS)) .
 
   `` Count how many vehicles in a given set have trajectories that
   `` collide with a given trajectory G in a time interval (S, S+D)
@@ -92,26 +94,27 @@ spec MOTION is `` with loose semantics
   ax Config(S, VS, TkL) =(cont(D))> Config(S', VS', TkL)
      if  D =(<=)> tmin(VS)
      and S' = S + D
-     and VS' = advance(VS, D) .
+     and VS' = advance(VS, D)
+     [label: cont] .
 
   `` Execution
-  ax Config(S, Vehicle(VN, W, 0) VS, Task(TN, P, T) TkL)
-     =(exe)> Config(S, Vehicle(TN, hold-position(P), T) VS, TkL)
-     if  W(S) = P
-     and colliding-trajectories(VS, hold-position(P), S, T) = #n(0) .
-
-  ax Config(S, Vehicle(VN, W, 0), Task(TN, P, T) TkL)
-     =(exe)> Config(S, Vehicle(TN, hold-position(P), T), TkL)
-     if  W(S) = P .
+  ax Config(S, Vehicle(VN, W, Z) VS, Task(TN, P, T) TkL)
+     =(exe)> Config(S, Vehicle(TN, M, T) VS, TkL)
+     if Z = 0 and W(S) = P and M = hold-position(P)
+        and colliding-trajectories(VS, M, S, T) = #n(0)
+     [label: exe] .
 
   `` Movement
   ax Config(S, Vehicle(VN, W, Z) VS, TkL)
      =(move(M, T))> Config(S, Vehicle(move, M, T) VS, TkL)
-     if Z = 0 and W(S) = M(S) and colliding-trajectories(VS, M, S, T) = #n(0) .
+     if Z = 0 and W(S) = M(S) and colliding-trajectories(VS, M, S, T) = #n(0)
+     [label: move] .
 
-  ax Config(S, Vehicle(VN, W, Z), TkL)
-     =(move(M, T))> Config(S, Vehicle(move, M, T), TkL)
-     if Z = 0 and W(S) = M(S) .
+  ax Config(S, Vehicle(VN, W, Z) VS, TkL)
+     =(idle(P, T))> Config(S, Vehicle(idle, M, T) VS, TkL)
+     if Z = 0 and W(S) = P and M = hold-position(P)
+        and colliding-trajectories(VS, M, S, T) = #n(0)
+     [label: idle] .
 
   `` Properties  ...............................................................
   ax forall {K1:Config, K2:Config} K1 =(cont(D))> K2 implies
@@ -153,7 +156,9 @@ open RP-TRAJECTORIES
   suppose (0).Nat = #n((0).Zero)
   suppose (1).Nat = #n(s (0).Zero)
   suppose (2).Nat = #n(s s (0).Zero)
-  let -3/2, -1, -1/3, 0, 1/2, 1, 2, 3, 4/3, 5/3 : Rat
+  let -4, -2, -3/2, -1, -1/3, 0, 1/2, 1, 5/3, 2, 3, 7/3, 5 : Rat
+  suppose -4 = #r(- s s s s (0).Zero / s (0).Zero)
+  suppose -2 = #r(- s s (0).Zero / s (0).Zero)
   suppose -3/2 = #r(- s s s (0).Zero / s s (0).Zero)
   suppose -1 = #r(- s (0).Zero / s (0).Zero)
   suppose -1/3 = #r(- s (0).Zero / s s s (0).Zero)
@@ -162,24 +167,27 @@ open RP-TRAJECTORIES
   suppose (1).Rat = #r(+ s (0).Zero / s (0).Zero)
   suppose (2).Rat = #r(+ s s (0).Zero / s (0).Zero)
   suppose 3 = #r(+ s s s (0).Zero / s (0).Zero)
-  suppose 4/3 = #r(+ s s s s (0).Zero / s s s (0).Zero)
   suppose 5/3 = #r(+ s s s s s (0).Zero / s s s (0).Zero)
+  suppose 7/3 = #r(+ s s s s s s s (0).Zero / s s s (0).Zero)
+  suppose 5 = #r(+ s s s s s (0).Zero / s (0).Zero)
   suppose (0).F = #f(0)
   let 1 : F
   suppose (1).F = #f(1)
-  let 1/2, 2, 3 : F
+  let 1/2, 2, 3, 4, 5 : F
   suppose (1/2).F = #f(1/2)
   suppose (2).F = #f(#r(+ s s (0).Zero / s (0).Zero))
   suppose (3).F = #f(#r(+ s s s (0).Zero / s (0).Zero))
+  suppose (4).F = #f(#r(+ s s s s (0).Zero / s (0).Zero))
+  suppose (5).F = #f(#r(+ s s s s s (0).Zero / s (0).Zero))
 
   let toA : Trajectory
   suppose toA = #t((-1 X^(2)) + (3 X^(1)), (-1/3 X^(2)) + (5/3 X^(1)))
   let toB : Trajectory
   suppose toB = #t((1/2 X^(2)) + (-3/2 X^(1)) + (2 X^(0)), (1 X^(1)))
   let toC : Trajectory
-  suppose toC = #t((-1 X^(2)) + (1 X^(1)) + (2 X^(0)), (-1/3 X^(2)) + (1 X^(1)) + (4/3 X^(0)))
+  suppose toC = #t((-1 X^(2)) + (5 X^(1)) + (-4 X^(0)), (-1/3 X^(2)) + (7/3 X^(1)) + (-2 X^(0)))
 
-  let idle, doA, doB, doC : Name
+  let doA, doB, doC : Name
 
   let P, Q, A, B, C : FF
   suppose P = < 0 0 >
@@ -192,7 +200,46 @@ open RP-TRAJECTORIES
          =(move(toA, 2))>
          Config(0, Vehicle(move, toA, 2) Vehicle(idle, hold-position(Q), 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1)))
 
-  check (Config(0, Vehicle(idle, hold-position(P), 0) Vehicle(idle, hold-position(Q), 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
-         =(move(toA, 2));(move(toB,2))>
+  check (Config(0, Vehicle(move, toA, 2) Vehicle(idle, hold-position(Q), 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
+         =(move(toB,2))>
          Config(0, Vehicle(move, toA, 2) Vehicle(move, toB, 2), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1)))
+
+  check (Config(0, Vehicle(move, toA, 2) Vehicle(move, toB, 2), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
+         =(cont(2))>
+          Config(2, Vehicle(move, toA, 0) Vehicle(move, toB, 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1)))
+
+  check (Config(2, Vehicle(move, toA, 0) Vehicle(move, toB, 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
+         =(exe)>
+          Config(2, Vehicle(doA, hold-position(A), 1) Vehicle(move, toB, 0), Task(doB, B, 1) Task(doC, C, 1)))
+
+  check (Config(2, Vehicle(doA, hold-position(A), 1) Vehicle(move, toB, 0), Task(doB, B, 1) Task(doC, C, 1))
+         =(exe)>
+          Config(2, Vehicle(doA, hold-position(A), 1) Vehicle(doB, hold-position(B), 1), Task(doC, C, 1)))
+
+  check (Config(2, Vehicle(doA, hold-position(A), 1) Vehicle(doB, hold-position(B), 1), Task(doC, C, 1))
+         =(cont(1))>
+          Config(3, Vehicle(doA, hold-position(A), 0) Vehicle(doB, hold-position(B), 0), Task(doC, C, 1)))
+
+  check (Config(3, Vehicle(doA, hold-position(A), 0) Vehicle(doB, hold-position(B), 0), Task(doC, C, 1))
+         =(move(toC, 1))>
+         Config(3, Vehicle(move, toC, 1) Vehicle(doB, hold-position(B), 0), Task(doC, C, 1)))
+
+  check (Config(3, Vehicle(move, toC, 1) Vehicle(doB, hold-position(B), 0), Task(doC, C, 1))
+         =(idle(B, 2))>
+         Config(3, Vehicle(move, toC, 1) Vehicle(idle, hold-position(B), 2), Task(doC, C, 1)))
+
+  check (Config(3, Vehicle(move, toC, 1) Vehicle(idle, hold-position(B), 2), Task(doC, C, 1))
+         =(cont(1))>
+         Config(4, Vehicle(move, toC, 0) Vehicle(idle, hold-position(B), 1), Task(doC, C, 1)))
+
+  check (Config(4, Vehicle(move, toC, 0) Vehicle(idle, hold-position(B), 1), Task(doC, C, 1))
+         =(exe)>
+          Config(4, Vehicle(doC, hold-position(C), 1) Vehicle(idle, hold-position(B), 1), nil))
+
+  check (Config(4, Vehicle(doC, hold-position(C), 1) Vehicle(idle, hold-position(B), 1), nil)
+         =(cont(1))>
+          Config(5, Vehicle(doC, hold-position(C), 0) Vehicle(idle, hold-position(B), 0), nil))
+  check (Config(5, Vehicle(doC, hold-position(C), 0) Vehicle(idle, hold-position(B), 0), nil)
+         =(idle(C,0))>
+         Config(5, Vehicle(idle, hold-position(C), 0) Vehicle(idle, hold-position(B), 0), nil))
 close
