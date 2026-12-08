@@ -557,8 +557,8 @@ fmod TA/CHECK is
   op eq-mod : Qid SpecBody{TA} ~> FModule .
   ceq eq-mod(H, SB)
    = (fmod H is
-        IL sorts SS \ '<Nat> . SSDS
-        add-attrs(ODS, '_+_, 'Action`{TA`} 'Action`{TA`}, 'Action`{TA`}, comm)
+        IL sorts SS \ '<Nat> . SSDS ODS
+        *** add-attrs(ODS, '_+_, 'Action`{TA`} 'Action`{TA`}, 'Action`{TA`}, comm)
         MAS EQS act-eqs(TA, TS) eqs(HCS)
       endfm)
    if (fmod QI is
