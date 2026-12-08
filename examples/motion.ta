@@ -36,15 +36,18 @@ spec MOTION is `` with loose semantics
   ax collision(W, M, S, T) = #n(s 0)
      if (exists {x:F} S =(<=)> x and x =(<=)> T and W(x) = M(x)) .
 
-  `` Vehicles  .................................................................
-  sort VehicleSet .
-  op empty : () -> VehicleSet .
-  op Vehicle : Name Trajectory F -> VehicleSet .
-  op __ : VehicleSet VehicleSet -> VehicleSet [assoc comm id: (empty)] .
+  `` Robots  ...................................................................
+  sort RobotSet .
+  op empty : () -> RobotSet .
+  op Robot : Name Trajectory F -> RobotSet .
+  op __ : RobotSet RobotSet -> RobotSet [assoc comm] .
+
+  vars VS, VS', VS1, VS2 : RobotSet .
+  ax VS empty = VS .
 
   `` Configurations and actions (labels for reconfigurations)  .................
   sort Config .
-  op Config : F VehicleSet TaskList -> Config .
+  op Config : F RobotSet TaskList -> Config .
 
   sort Action .
   op cont : F -> Action .
@@ -54,38 +57,38 @@ spec MOTION is `` with loose semantics
 
   `` Auxiliary operations  .....................................................
   vars VN, VN1, VN2, TN : Name .
-  vars VS, VS', VS1, VS2 : VehicleSet .
   var TkL : TaskList .
 
-  `` Advance a set of vehicles by a given time amount D
-  op advance : VehicleSet F -> VehicleSet .
+  `` Advance a set of robots by a given time amount D
+  op advance : RobotSet F -> RobotSet .
   ax advance(empty, D) = empty .
-  ax advance(Vehicle(VN, W, T), D) = Vehicle(VN, W, T + (- D)) .
+  ax advance(Robot(VN, W, T), D) = Robot(VN, W, T + (- D)) .
   ax advance(VS1 VS2, D) = advance(VS1, D) advance(VS2, D) .
 
-  `` Compute the least time needed for completing the execution
-  `` of at least one vehicle in a given set of vehicles
-  op tmin : VehicleSet -> F .
+  `` Compute the least time needed for completing the execution of
+  `` the current task of at least one robot in a given set of robots
+  op tmin : RobotSet -> F .
   ax tmin(empty) = 0 .
-  ax tmin(Vehicle(VN, W, T)) = T .
-  ax tmin(Vehicle(VN1, W1, T1) Vehicle(VN2, W2, T2) VS)
-     = min(T1, tmin(Vehicle(VN2, W2, T2) VS)) .
+  ax tmin(Robot(VN, W, T)) = T .
+  ax tmin(Robot(VN1, W1, T1) Robot(VN2, W2, T2)) = min(T1, T2) .
+  ax tmin(Robot(VN1, W1, T1) Robot(VN2, W2, T2) VS)
+     = min(T1, tmin(Robot(VN2, W2, T2) VS)) .
 
-  `` Count how many vehicles in a given set have trajectories that
+  `` Count how many robots in a given set have trajectories that
   `` collide with a given trajectory G in a time interval (S, S+D)
-  op colliding-trajectories : VehicleSet Trajectory F F -> Nat .
+  op colliding-trajectories : RobotSet Trajectory F F -> Nat .
   ax colliding-trajectories(empty, M, S, D) = #n(0) .
-  ax colliding-trajectories(Vehicle(VN, W, T), M, S, D)
+  ax colliding-trajectories(Robot(VN, W, T), M, S, D)
      = collision(W, M, S, S + min(D, T)) .
   ax colliding-trajectories(VS1 VS2, M, S, D)
      = colliding-trajectories(VS1, M, S, D)
      + colliding-trajectories(VS2, M, S, D) .
 
-  `` Count the pair sets of vehicles that have colliding trajectories
+  `` Count the pair sets of robots that have colliding trajectories
   op colliding-trajectories : Config -> Nat .
   ax colliding-trajectories(Config(S, empty, TkL)) = #n(0) .
-  ax colliding-trajectories(Config(S, Vehicle(VN, W, T), TkL)) = #n(0) .
-  ax colliding-trajectories(Config(S, Vehicle(VN, W, T) VS, TkL))
+  ax colliding-trajectories(Config(S, Robot(VN, W, T), TkL)) = #n(0) .
+  ax colliding-trajectories(Config(S, Robot(VN, W, T) VS, TkL))
      = colliding-trajectories(VS, W, S, T)
        + colliding-trajectories(Config(S, VS, TkL)) .
 
@@ -98,22 +101,37 @@ spec MOTION is `` with loose semantics
      [label: cont] .
 
   `` Execution
-  ax Config(S, Vehicle(VN, W, Z) VS, Task(TN, P, T) TkL)
-     =(exe)> Config(S, Vehicle(TN, M, T) VS, TkL)
+  ax Config(S, Robot(VN, W, Z) VS, Task(TN, P, T) TkL)
+     =(exe)> Config(S, Robot(TN, M, T) VS, TkL)
      if Z = 0 and W(S) = P and M = hold-position(P)
         and colliding-trajectories(VS, M, S, T) = #n(0)
      [label: exe] .
 
+  ax Config(S, Robot(VN, W, Z), Task(TN, P, T) TkL)
+     =(exe)> Config(S, Robot(TN, M, T), TkL)
+     if Z = 0 and W(S) = P and M = hold-position(P)
+     [label: exe] .
+
   `` Movement
-  ax Config(S, Vehicle(VN, W, Z) VS, TkL)
-     =(move(M, T))> Config(S, Vehicle(move, M, T) VS, TkL)
+  ax Config(S, Robot(VN, W, Z) VS, TkL)
+     =(move(M, T))> Config(S, Robot(move, M, T) VS, TkL)
      if Z = 0 and W(S) = M(S) and colliding-trajectories(VS, M, S, T) = #n(0)
      [label: move] .
 
-  ax Config(S, Vehicle(VN, W, Z) VS, TkL)
-     =(idle(P, T))> Config(S, Vehicle(idle, M, T) VS, TkL)
+  ax Config(S, Robot(VN, W, Z), TkL)
+     =(move(M, T))> Config(S, Robot(move, M, T), TkL)
+     if Z = 0 and W(S) = M(S)
+     [label: move] .
+
+  ax Config(S, Robot(VN, W, Z) VS, TkL)
+     =(idle(P, T))> Config(S, Robot(idle, M, T) VS, TkL)
      if Z = 0 and W(S) = P and M = hold-position(P)
         and colliding-trajectories(VS, M, S, T) = #n(0)
+     [label: idle] .
+
+  ax Config(S, Robot(VN, W, Z), TkL)
+     =(idle(P, T))> Config(S, Robot(idle, M, T), TkL)
+     if Z = 0 and W(S) = P and M = hold-position(P)
      [label: idle] .
 
   `` Properties  ...............................................................
@@ -152,6 +170,13 @@ spec RP-TRAJECTORIES is
 endspec
 
 open RP-TRAJECTORIES
+  `` We check whether two robots, which are initially stationary at
+  `` positions P and Q, can move around to accomplish three tasks, at
+  `` positions A, B, and C.
+
+  `` First, we define numbers used to give coordinates to the five
+  `` positions, to build trajectories, or to indicate durations of
+  `` certain actions such as moving or performing a task.
   let 0, 1, 2 : Nat
   suppose (0).Nat = #n((0).Zero)
   suppose (1).Nat = #n(s (0).Zero)
@@ -180,15 +205,7 @@ open RP-TRAJECTORIES
   suppose (4).F = #f(#r(+ s s s s (0).Zero / s (0).Zero))
   suppose (5).F = #f(#r(+ s s s s s (0).Zero / s (0).Zero))
 
-  let toA : Trajectory
-  suppose toA = #t((-1 X^(2)) + (3 X^(1)), (-1/3 X^(2)) + (5/3 X^(1)))
-  let toB : Trajectory
-  suppose toB = #t((1/2 X^(2)) + (-3/2 X^(1)) + (2 X^(0)), (1 X^(1)))
-  let toC : Trajectory
-  suppose toC = #t((-1 X^(2)) + (5 X^(1)) + (-4 X^(0)), (-1/3 X^(2)) + (7/3 X^(1)) + (-2 X^(0)))
-
-  let doA, doB, doC : Name
-
+  `` Next, we define the five positions
   let P, Q, A, B, C : FF
   suppose P = < 0 0 >
   suppose Q = < 2 0 >
@@ -196,50 +213,90 @@ open RP-TRAJECTORIES
   suppose B = < 1 2 >
   suppose C = < 0 2 >
 
-  check (Config(0, Vehicle(idle, hold-position(P), 0) Vehicle(idle, hold-position(Q), 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
+  `` three trajectories used by robots to perform the tasks
+  let toA : Trajectory
+  suppose toA = #t((-1 X^(2)) + (3 X^(1)), (-1/3 X^(2)) + (5/3 X^(1)))
+  let toB : Trajectory
+  suppose toB = #t((1/2 X^(2)) + (-3/2 X^(1)) + (2 X^(0)), (1 X^(1)))
+  let toC : Trajectory
+  suppose toC = #t((-1 X^(2)) + (5 X^(1)) + (-4 X^(0)), (-1/3 X^(2)) + (7/3 X^(1)) + (-2 X^(0)))
+
+  `` and task names.
+  let doA, doB, doC : Name
+
+  `` The tasks are completed in 12 steps, detailed below:
+
+  check (Config(0, Robot(idle, hold-position(P), 0) Robot(idle, hold-position(Q), 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
          =(move(toA, 2))>
-         Config(0, Vehicle(move, toA, 2) Vehicle(idle, hold-position(Q), 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1)))
+         Config(0, Robot(move, toA, 2) Robot(idle, hold-position(Q), 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1)))
 
-  check (Config(0, Vehicle(move, toA, 2) Vehicle(idle, hold-position(Q), 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
+  check (Config(0, Robot(move, toA, 2) Robot(idle, hold-position(Q), 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
          =(move(toB,2))>
-         Config(0, Vehicle(move, toA, 2) Vehicle(move, toB, 2), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1)))
+         Config(0, Robot(move, toA, 2) Robot(move, toB, 2), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1)))
 
-  check (Config(0, Vehicle(move, toA, 2) Vehicle(move, toB, 2), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
+  check (Config(0, Robot(move, toA, 2) Robot(move, toB, 2), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
          =(cont(2))>
-          Config(2, Vehicle(move, toA, 0) Vehicle(move, toB, 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1)))
+          Config(2, Robot(move, toA, 0) Robot(move, toB, 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1)))
 
-  check (Config(2, Vehicle(move, toA, 0) Vehicle(move, toB, 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
+  check (Config(2, Robot(move, toA, 0) Robot(move, toB, 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
          =(exe)>
-          Config(2, Vehicle(doA, hold-position(A), 1) Vehicle(move, toB, 0), Task(doB, B, 1) Task(doC, C, 1)))
+          Config(2, Robot(doA, hold-position(A), 1) Robot(move, toB, 0), Task(doB, B, 1) Task(doC, C, 1)))
 
-  check (Config(2, Vehicle(doA, hold-position(A), 1) Vehicle(move, toB, 0), Task(doB, B, 1) Task(doC, C, 1))
+  check (Config(2, Robot(doA, hold-position(A), 1) Robot(move, toB, 0), Task(doB, B, 1) Task(doC, C, 1))
          =(exe)>
-          Config(2, Vehicle(doA, hold-position(A), 1) Vehicle(doB, hold-position(B), 1), Task(doC, C, 1)))
+          Config(2, Robot(doA, hold-position(A), 1) Robot(doB, hold-position(B), 1), Task(doC, C, 1)))
 
-  check (Config(2, Vehicle(doA, hold-position(A), 1) Vehicle(doB, hold-position(B), 1), Task(doC, C, 1))
+  check (Config(2, Robot(doA, hold-position(A), 1) Robot(doB, hold-position(B), 1), Task(doC, C, 1))
          =(cont(1))>
-          Config(3, Vehicle(doA, hold-position(A), 0) Vehicle(doB, hold-position(B), 0), Task(doC, C, 1)))
+          Config(3, Robot(doA, hold-position(A), 0) Robot(doB, hold-position(B), 0), Task(doC, C, 1)))
 
-  check (Config(3, Vehicle(doA, hold-position(A), 0) Vehicle(doB, hold-position(B), 0), Task(doC, C, 1))
+  check (Config(3, Robot(doA, hold-position(A), 0) Robot(doB, hold-position(B), 0), Task(doC, C, 1))
          =(move(toC, 1))>
-         Config(3, Vehicle(move, toC, 1) Vehicle(doB, hold-position(B), 0), Task(doC, C, 1)))
+         Config(3, Robot(move, toC, 1) Robot(doB, hold-position(B), 0), Task(doC, C, 1)))
 
-  check (Config(3, Vehicle(move, toC, 1) Vehicle(doB, hold-position(B), 0), Task(doC, C, 1))
+  check (Config(3, Robot(move, toC, 1) Robot(doB, hold-position(B), 0), Task(doC, C, 1))
          =(idle(B, 2))>
-         Config(3, Vehicle(move, toC, 1) Vehicle(idle, hold-position(B), 2), Task(doC, C, 1)))
+         Config(3, Robot(move, toC, 1) Robot(idle, hold-position(B), 2), Task(doC, C, 1)))
 
-  check (Config(3, Vehicle(move, toC, 1) Vehicle(idle, hold-position(B), 2), Task(doC, C, 1))
+  check (Config(3, Robot(move, toC, 1) Robot(idle, hold-position(B), 2), Task(doC, C, 1))
          =(cont(1))>
-         Config(4, Vehicle(move, toC, 0) Vehicle(idle, hold-position(B), 1), Task(doC, C, 1)))
+         Config(4, Robot(move, toC, 0) Robot(idle, hold-position(B), 1), Task(doC, C, 1)))
 
-  check (Config(4, Vehicle(move, toC, 0) Vehicle(idle, hold-position(B), 1), Task(doC, C, 1))
+  check (Config(4, Robot(move, toC, 0) Robot(idle, hold-position(B), 1), Task(doC, C, 1))
          =(exe)>
-          Config(4, Vehicle(doC, hold-position(C), 1) Vehicle(idle, hold-position(B), 1), nil))
+          Config(4, Robot(doC, hold-position(C), 1) Robot(idle, hold-position(B), 1), nil))
 
-  check (Config(4, Vehicle(doC, hold-position(C), 1) Vehicle(idle, hold-position(B), 1), nil)
+  check (Config(4, Robot(doC, hold-position(C), 1) Robot(idle, hold-position(B), 1), nil)
          =(cont(1))>
-          Config(5, Vehicle(doC, hold-position(C), 0) Vehicle(idle, hold-position(B), 0), nil))
-  check (Config(5, Vehicle(doC, hold-position(C), 0) Vehicle(idle, hold-position(B), 0), nil)
+          Config(5, Robot(doC, hold-position(C), 0) Robot(idle, hold-position(B), 0), nil))
+
+  check (Config(5, Robot(doC, hold-position(C), 0) Robot(idle, hold-position(B), 0), nil)
          =(idle(C,0))>
-         Config(5, Vehicle(idle, hold-position(C), 0) Vehicle(idle, hold-position(B), 0), nil))
+         Config(5, Robot(idle, hold-position(C), 0) Robot(idle, hold-position(B), 0), nil))
+
+  `` These 12 steps can be bundled using action composition. For
+  `` performance reasons, we split that bundle in two groups: we first
+  `` check the initial six transitions, corresponding to the completion
+  `` of the tasks at positions A and B, then check the remaining ones,
+  `` which correspond to the completion of the task at position C.
+
+  echeck (Config(0, Robot(idle, hold-position(P), 0) Robot(idle, hold-position(Q), 0), Task(doA, A, 1) Task(doB, B, 1) Task(doC, C, 1))
+         =(move(toA, 2));(move(toB,2));(cont(2));(exe);(exe);(cont(1))>
+         Config(3, Robot(doA, hold-position(A), 0) Robot(doB, hold-position(B), 0), Task(doC, C, 1)))
+  using (comp move
+         comp move
+         comp cont
+         comp exe
+         comp exe cont)
+  `` satisfied in approximately 40 minutes
+
+  echeck (Config(3, Robot(doA, hold-position(A), 0) Robot(doB, hold-position(B), 0), Task(doC, C, 1))
+         =(move(toC, 1));(idle(B, 2));(cont(1));(exe);(cont(1));(idle(C,0))>
+         Config(5, Robot(idle, hold-position(C), 0) Robot(idle, hold-position(B), 0), nil))
+  using (comp move
+         comp idle
+         comp cont
+         comp exe
+         comp cont idle)
+  `` satisfied in approximately 25 minutes
 close
