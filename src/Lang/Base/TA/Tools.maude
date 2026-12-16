@@ -105,6 +105,10 @@ fmod TA/CONDITION-SEARCH is
  var SrchT : SearchTuple .
  var ST : SearchedTerm .
 
+ *** visited(T, A): the search of A from T is in progress on the current path
+ *** of the transition search; meeting it again means a cycle, which is cut
+ op visited : Term Action{TA} -> SearchedTerm [ctor] .
+
  op _in_ : SearchedTerm SearchedTermSet -> Bool .
  eq ST in (ST & STS) = true .
  eq ST in STS = false [owise] .
@@ -318,7 +322,7 @@ fmod TA/BOUNDED-RED is
  ceq solveCondition(M, HCS, < CURR, A, PAT, SB, [T, A', NSB, NCB] STL, SS > CS, NCB', STS) =
                  solveCondition(M, HCS, < CURR, A, PAT, SB, STL STL', SS > CS, NCB', STS)
   if PAT' := apply(M, PAT, SB) /\
-     STL' := allTermsOneStep(M, T, A', PAT', HCS, NSB, NCB, SS, [T, A'] & STS) .
+     STL' := allTermsOneStep(M, T, A', PAT', HCS, NSB, NCB, SS, [T, A'] & $noVisited(STS)) .
  eq solveCondition(M, HCS, CS, NCB, STS) = [noMatch, mtCS, 0] [owise] .
 
  sort ReductionTuple .
@@ -346,20 +350,19 @@ fmod TA/BOUNDED-RED is
  eq allTermsOneStep(M, T, A + A', PAT, HCS, NSB, NCB, SS, STS) =
           if [T, A] in STS
           then mtSTL
-          else allTermsOneStep(M, T, A, PAT, HCS, HCS, NSB, NCB, SS, [T, A] & STS)
+          else allTermsOneStep(M, T, A, PAT, HCS, NSB, NCB, SS, [T, A] & STS)
           fi
           if [T, A'] in STS
           then mtSTL
-          else allTermsOneStep(M, T, A', PAT, HCS, HCS, NSB, NCB, SS, [T, A'] & STS)
+          else allTermsOneStep(M, T, A', PAT, HCS, NSB, NCB, SS, [T, A'] & STS)
           fi .
  ceq allTermsOneStep(M, T, A *, PAT, HCS, NSB, NCB, SS, STS) =
-                 STL
-                 if false ***[T, A *] in STS
-                 then mtSTL
-                 else allTermsOneStep(M, T, A ; (A *), PAT, HCS, NSB, NCB, SS, [T, A *] & STS)
-                 fi
+                 STL allTermsOneStep(M, T, A ; (A *), PAT, HCS, NSB, NCB, SS, visited(T, A *) & STS)
   if SS' := allMatches(M, T, PAT, none, 0, SS) /\
      STL := createResults(SS', NSB) [print "A* - T: " T " STS " STS " SS' " SS'] .
+ *** a choice followed by more actions: distribute the rest over the choice
+ eq allTermsOneStep(M, T, (A + A') ; A'', PAT, HCS, NSB, NCB, SS, STS) =
+             allTermsOneStep(M, T, (A ; A'') + (A' ; A''), PAT, HCS, NSB, NCB, SS, STS) .
  eq allTermsOneStep(M, T, (A *) ; A', PAT, HCS, NSB, NCB, SS, STS) =
              allTermsOneStep(M, T, A', PAT, HCS, NSB, NCB, SS, STS)
              allTermsOneStep(M, T, A, (A *) ; A', PAT, HCS, HCS, NSB, NCB, SS, STS) [print "A* ; A'"] .
@@ -452,7 +455,7 @@ fmod TA/BOUNDED-RED is
      *** [T'', NSB'''] := $boundedRed(M, T', HCS, NSB', NCB', T' & STS) /\
      *** STL := [T'', A'', NSB''', NCB] .
      [SS', STL] := allMatchesFromAllSubs(M, HCS, A, A', reduce(SRL), V, ASB, NSB', NCB', R, CTXT, STS, SS, mtSTL) /\
-     STL' := allTermsNextAction(M, A'', PAT, HCS, NCB, STL, V) .
+     STL' := allTermsNextAction(M, A'', PAT, HCS, NCB, STL, V, $visitedOnly(STS)) .
  ceq allTermsOneStepOneClause(M, T, A, A', PAT, HC, HCS, NSB, NCB, N, SS, STS) =
                   allTermsOneStepOneClause(M, T, A, A', PAT, HC, HCS, NSB, NCB, s(N), SS, STS)
   if $hasMatch(M, T, HC, NSB, NCB, N) [owise] .
@@ -470,12 +473,28 @@ fmod TA/BOUNDED-RED is
      {SB, CTXT} := metaXmatch(M, L, T, nil, 0, 0, N) .
  eq $hasMatch(M, T, HC, NSB, NCB, N) = false [owise] .
 
- op allTermsNextAction : Module Action{TA} Term HClSet{TA} Bound SearchTupleList Variable -> SearchTupleList .
- eq allTermsNextAction(M, A, PAT, HCS, NCB, mtSTL, V) = mtSTL .
- eq allTermsNextAction(M, A, PAT, HCS, NCB, result(SB ; V <- T, NSB) STL, V) =
-                                   allTermsOneStep(M, T, A, PAT, HCS, NSB, NCB, empty, mtSTS)
-                                   allTermsNextAction(M, A, PAT, HCS, NCB, STL, V) .
- eq allTermsNextAction(M, A, PAT, HCS, NCB, ST STL, V) = allTermsNextAction(M, A, PAT, HCS, NCB, STL, V) [owise] .
+ *** Continue with the remaining action A from each state T reached. STS holds the
+ *** pairs of state and remaining action of the current path, so cycles are cut.
+ op allTermsNextAction : Module Action{TA} Term HClSet{TA} Bound SearchTupleList Variable SearchedTermSet
+                         -> SearchTupleList .
+ eq allTermsNextAction(M, A, PAT, HCS, NCB, mtSTL, V, STS) = mtSTL .
+ eq allTermsNextAction(M, A, PAT, HCS, NCB, result(SB ; V <- T, NSB) STL, V, STS) =
+                                   if visited(T, A) in STS
+                                   then mtSTL
+                                   else allTermsOneStep(M, T, A, PAT, HCS, NSB, NCB, empty, visited(T, A) & STS)
+                                   fi
+                                   allTermsNextAction(M, A, PAT, HCS, NCB, STL, V, STS) .
+ eq allTermsNextAction(M, A, PAT, HCS, NCB, ST STL, V, STS) = allTermsNextAction(M, A, PAT, HCS, NCB, STL, V, STS) [owise] .
+
+ *** the path information, and only it, is kept from one step to the next one;
+ *** a new search (for the condition of a clause) starts a new path
+ op $visitedOnly : SearchedTermSet -> SearchedTermSet .
+ eq $visitedOnly(visited(T, A) & STS) = visited(T, A) & $visitedOnly(STS) .
+ eq $visitedOnly(STS) = mtSTS [owise] .
+
+ op $noVisited : SearchedTermSet -> SearchedTermSet .
+ eq $noVisited(visited(T, A) & STS) = $noVisited(STS) .
+ eq $noVisited(STS) = STS [owise] .
 
  op oneStep : Module Term HClSet{TA} Bound Bound SearchedTermSet -> ReductionTuple .
  ceq oneStep(M, T, HCS, NSB, NCB, STS) = [T', NSB']

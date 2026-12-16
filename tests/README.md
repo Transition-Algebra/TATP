@@ -20,6 +20,9 @@ Each test is stopped and counted as failed after `TIMEOUT` seconds (default
   match must still be tried at its other matches.
 - `reduce-prefilter.ta`: the `metaXmatch` pre-filter with identities,
   `assoc`/`comm`, overloading and constants.
+- `reduce-cycles.ta`: cycles in the transition search must be cut, without
+  bounds, so that the search terminates.
+- `reduce-choice.ta`: choices alone, under a star and followed by more actions.
 - `reduce-ratpoly.ta`: `reduce` must agree with `red` (modulo the printing
   order of AC arguments).
 

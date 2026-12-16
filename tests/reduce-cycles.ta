@@ -1,0 +1,24 @@
+``` Regression tests for cycles in the transition search of reduce: s1 and s2
+``` form an a-loop. Without bounds, h and k must reduce to ok2 and ok3 and g
+``` must stay g (s3 is not reachable with a*), without looping forever.
+
+spec LOOP is
+  sort State .
+  ops s1, s2, s3 : () -> State .
+  sort Action .
+  ops a, b : () -> Action .
+  sort Goal .
+  ops g, ok, h, ok2, k, ok3 : () -> Goal .
+  ax s1 =( a )> s2 .
+  ax s2 =( a )> s1 .
+  ax s2 =( b )> s3 .
+  ax g = ok if s1 =( (a) * )> s3 .
+  ax h = ok2 if s1 =( (a) * ; (b) )> s3 .
+  ax k = ok3 if s1 =( ((a) + (b)) * )> s3 .
+endspec
+
+open LOOP
+  reduce h
+  reduce k
+  reduce g
+close
