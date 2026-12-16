@@ -1,0 +1,11 @@
+Reducing degree (q )| Result: #n (s 0 ) : Nat
+Reducing degree (q )| Result: #n (s 0 ) : Nat
+Reducing lc (p )| Result: #r (+ s 0 / s 0 ) : Rat
+Reducing lc (p )| Result: #r (+ s 0 / s 0 ) : Rat
+Reducing p - q| Result: (#r (+ s 0 / s 0 )X^ #n (s s 0 ))+ (#r (+ s 0 / s 0 )X^ #n (0 ))+ #r (- s s s 0 / s 0 )X^ #n (s 0 ) : RatPolynomial
+Reducing p - q| Result: (#r (+ s 0 / s 0 )X^ #n (s s 0 ))+ (#r (+ s 0 / s 0 )X^ #n (0 ))+ #r (- s s s 0 / s 0 )X^ #n (s 0 ) : RatPolynomial
+Reducing derivative (p )| Result: (#r (+ s s 0 / s 0 )X^ #n (s 0 ))+ #r (- s 0 / s 0 )X^ #n (0 ) : RatPolynomial
+Reducing derivative (p )| Result: (#r (- s 0 / s 0 )X^ #n (0 ))+ #r (+ s s 0 / s 0 )X^ #n (s 0 ) : RatPolynomial
+Reducing monic (q )| Result: (#r (+ s 0 / s 0 )X^ #n (s 0 ))+ #r (- s 0 / s s 0 )X^ #n (0 ) : RatPolynomial
+Reducing monic (q )| Result: (#r (- s 0 / s s 0 )X^ #n (0 ))+ #r (+ s 0 / s 0 )X^ #n (s 0 ) : RatPolynomial
+Reducing p rem q| Result: ((#r (+ s 0 / s 0 )X^ #n (s s 0 ))+ #r (- s 0 / s 0 )X^ #n (s 0 ))rem (#r (+ s s 0 / s 0 )X^ #n (s 0 ))+ #r (- s 0 / s 0 )X^ #n (0 ) : RatPolynomial

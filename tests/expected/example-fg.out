@@ -1,0 +1,4 @@
+Reducing f s s 0| Result: s s 0 : Nat
+Checking g 0 = (0 )> 0| Result: satisfied
+Checking g 0 = (0 )> s 0| Result: unknown (try larger bounds )
+Checking g s s 0 = (s s 0 )> s s 0| Result: satisfied

@@ -1,0 +1,58 @@
+``` Regression tests for the metaXmatch pre-filter of reduce: identity (id:)
+``` operators that collapse, assoc/comm operators, overloaded operators and
+``` constants. The results must be the same as without the filter.
+
+spec EDGE is
+  sorts Elt, List, Nat, Bag .
+  ops a, b, c, nil : () -> List .
+  ops x, y, z : () -> Elt .
+  op item : Elt -> List .
+  op __ : List List -> List [assoc id: (nil)] .
+  ops f, g, h : List -> List .
+  vars L, L' : List .
+  var E : Elt .
+  ax f(item(x) L) = g(L) .
+  ax g(item(E)) = h(item(E) a) .
+  ax h(a L) = L .
+  ax h(L a) = b .
+
+  op 0 : () -> Nat .
+  op s : Nat -> Nat .
+  op d : Nat Nat -> Nat .
+  vars M, N : Nat .
+  ax d(0, N) = N .
+  ax d(s(M), s(N)) = d(M, N) .
+  ax d(M, 0) = M .
+
+  op e : () -> Bag .
+  op p : Nat -> Bag .
+  op _+_ : Bag Bag -> Bag [assoc comm] .
+  op _+_ : Nat Nat -> Nat [comm] .
+  var B : Bag .
+  ax p(0) + p(N) = p(N) .
+  ax p(s(N)) + B = p(N) + B + e .
+  ax e + e = e .
+  ax 0 + N = N .
+  ax s(M) + N = s(M + N) .
+
+  op k : () -> Nat .
+  ax k = s(s(0)) .
+  op q : List -> Nat .
+  ax q(nil) = 0 .
+  ax q(L) = k if h(L) = b .
+endspec
+
+open EDGE
+  reduce f(item(x))
+  reduce f(item(x) item(y))
+  reduce f(item(x) nil item(z))
+  reduce h(nil a nil)
+  reduce h(b a)
+  reduce d(s(k), k)
+  reduce d(k, 0)
+  reduce p(s(s(0))) + p(0) + p(k)
+  reduce k + s(0)
+  reduce q(nil nil)
+  reduce q(c a)
+  reduce q(a)
+close

@@ -1,0 +1,55 @@
+``` Regression tests for the transition search of reduce (CCS, Institute).
+``` Each tK reduces to true iff the transition in its condition is derivable.
+``` t14 and t15 must NOT reduce to true: transitions are not closed under
+``` contexts (t14 would cross the restriction \ coin, t15 would unfold a
+``` process definition under a prefix). t13 needs backtracking on C.
+
+load ../examples/ccs.ta
+
+spec IT is
+  including CCS .
+  ops theorem, coffee, coin : () -> Channel .
+  ax theorem =/= coffee = true .
+  ax theorem =/= coin = true .
+  ax coffee =/= coin = true .
+  ops Mathematician, CoffeeVM, Institute : () -> Process .
+  ax Mathematician =(def)> (snd(coin) . rcv(coffee) . snd(theorem) . Mathematician) [label: def-M] .
+  ax CoffeeVM =(def)> (rcv(coin) . snd(coffee) . CoffeeVM) [label: def-C] .
+  ax Institute = (Mathematician | CoffeeVM) \ coin \ coffee .
+  ops t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15 : () -> Bool .
+  ax t1 = true if Institute =(tau)> ((rcv(coffee) . snd(theorem) . Mathematician) | (snd(coffee) . CoffeeVM)) \ coin \ coffee .
+  ax t2 = true if ((rcv(coffee) . snd(theorem) . Mathematician) | (snd(coffee) . CoffeeVM)) \ coin \ coffee =(tau)> ((snd(theorem) . Mathematician) | CoffeeVM) \ coin \ coffee .
+  ax t3 = true if ((snd(theorem) . Mathematician) | CoffeeVM) \ coin \ coffee =(snd(theorem))> Institute .
+  ax t4 = true if Institute =((tau)*)> ((snd(theorem) . Mathematician) | CoffeeVM) \ coin \ coffee .
+  ax t5 = true if Institute =((tau) ; (tau))> ((snd(theorem) . Mathematician) | CoffeeVM) \ coin \ coffee .
+  ax t6 = true if Institute =((tau)* ; (snd(theorem)))> Institute .
+  ax t7 = true if ((snd(theorem) . Mathematician) | CoffeeVM) \ coin \ coffee =((snd(theorem)) ; (tau)*)> Institute .
+  ax t8 = true if Mathematician =(snd(coin))> (rcv(coffee) . snd(theorem) . Mathematician) .
+  ax t9 = true if ((rcv(coffee) . Mathematician) | (snd(coffee) . CoffeeVM)) =(tau)> (Mathematician | CoffeeVM) .
+  ax t10 = true if ((snd(coffee) . CoffeeVM) | (rcv(coffee) . Mathematician)) =(tau)> (Mathematician | CoffeeVM) .
+  ax t11 = true if (snd(coffee) . CoffeeVM) =(snd(coffee))> CoffeeVM .
+  ax t12 = true if ((rcv(coffee) . Mathematician) | (snd(coffee) . CoffeeVM)) =(rcv(coffee))> (Mathematician | (snd(coffee) . CoffeeVM)) .
+  ax t13 = true if (((snd(coin) . 0) + (snd(coffee) . 0)) | (rcv(coffee) . 0)) =(tau)> (0 | 0) .
+  ax t14 = true if ((snd(coin) . Mathematician) \ coin) =(snd(coin))> (Mathematician \ coin) .
+  ax t15 = true if (snd(coffee) . CoffeeVM) =(snd(coffee))> (snd(coffee) . (rcv(coin) . snd(coffee) . CoffeeVM)) .
+endspec
+
+open IT
+  set rewrite bound 40
+  set condition bound 5
+  reduce t11
+  reduce t12
+  reduce t9
+  reduce t10
+  reduce t13
+  reduce t14
+  reduce t15
+  reduce t8
+  reduce t1
+  reduce t2
+  reduce t3
+  reduce t5
+  reduce t4
+  reduce t7
+  reduce t6
+close

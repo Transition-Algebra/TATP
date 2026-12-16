@@ -65,8 +65,8 @@ spec INSTITUTE is
 endspec
 
 open INSTITUTE
-  set rewrite bound 14
-  set condition bound 8
+  set rewrite bound 40
+  set condition bound 6
 
   reduce thm-gen
 close

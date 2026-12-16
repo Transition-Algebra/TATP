@@ -1,0 +1,12 @@
+Reducing f (item (x ))| Result: g (nil ) : List
+Reducing f (item (x )item (y ))| Result: b : List
+Reducing f (item (x )nil item (z ))| Result: b : List
+Reducing h (nil a nil )| Result: b : List
+Reducing h (b a )| Result: b : List
+Reducing d (s (k ),k )| Result: s (0 ) : Nat
+Reducing d (k ,0 )| Result: s (s (0 )) : Nat
+Reducing p (s (s (0 )))+ p (0 )+ p (k )| Result: p (0 )+ e : Bag
+Reducing k + s (0 )| Result: s (s (s (0 ))) : Nat
+Reducing q (nil nil )| Result: 0 : Nat
+Reducing q (c a )| Result: s (s (0 )) : Nat
+Reducing q (a )| Result: s (s (0 )) : Nat

@@ -1,0 +1,28 @@
+``` Regression tests for equational steps of reduce: an equation whose condition
+``` fails at its first match must still be tried at its other matches
+``` (other positions and other AC matchings).
+
+spec EQPOS is
+  sorts Nat, Bag .
+  op 0 : () -> Nat .
+  op s : Nat -> Nat .
+  ops f : Nat -> Nat .
+  op g : Nat Nat -> Nat .
+  vars M, N : Nat .
+  var B : Bag .
+  ax f(N) = s(s(0)) if N = s(0) .
+  op p : Nat -> Bag .
+  op _+_ : Bag Bag -> Bag [assoc comm] .
+  op done : () -> Bag .
+  ax p(N) + B = done + B if N = s(0) .
+  op h : Nat -> Nat .
+  ax h(N) = 0 if f(N) = s(s(0)) .
+endspec
+
+open EQPOS
+  reduce g(f(0), f(s(0)))
+  reduce g(f(s(0)), f(0))
+  reduce p(0) + p(s(0)) + p(0)
+  reduce h(s(0))
+  reduce h(0)
+close

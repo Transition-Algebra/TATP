@@ -1,0 +1,26 @@
+``` Regression tests for reduce on rat-polynomial: conditional equations
+``` that must be tried at several positions. Each reduce must give the same
+``` result as the corresponding red (Maude's own reduction), modulo the order
+``` in which the arguments of AC operators are printed.
+
+load ../examples/rat-polynomial.ta
+
+open RAT-POLYNOMIAL
+  let p : RatPolynomial
+  suppose p = (#r(+ s 0 / s 0) X^(#n(s s 0))) + (#r(- s 0 / s 0) X^(#n(s 0 )))
+  let q : RatPolynomial
+  suppose q = (#r(- s 0 / s 0) X^(#n(0))) + (#r(+ s s 0 / s 0) X^(#n(s 0)))
+
+  red degree(q)
+  reduce degree(q)
+  red lc(p)
+  reduce lc(p)
+  red p - q
+  reduce p - q
+  red derivative(p)
+  reduce derivative(p)
+  red monic(q)
+  reduce monic(q)
+  set rewrite bound 20
+  reduce p rem q
+close

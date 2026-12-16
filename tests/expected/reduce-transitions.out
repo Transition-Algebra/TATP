@@ -1,0 +1,15 @@
+Reducing t11| Result: true : Bool
+Reducing t12| Result: true : Bool
+Reducing t9| Result: true : Bool
+Reducing t10| Result: true : Bool
+Reducing t13| Result: true : Bool
+Reducing t14| Result: t14 : Bool
+Reducing t15| Result: t15 : Bool
+Reducing t8| Result: true : Bool
+Reducing t1| Result: true : Bool
+Reducing t2| Result: true : Bool
+Reducing t3| Result: true : Bool
+Reducing t5| Result: true : Bool
+Reducing t4| Result: true : Bool
+Reducing t7| Result: true : Bool
+Reducing t6| Result: true : Bool

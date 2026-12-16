@@ -42,8 +42,7 @@ fmod TA/META-OPS is
  eq apply(M, T, SB) = getTerm(metaNormalize(M, apply(T, SB))) .
 
  op apply : Term Substitution -> Term .
- ceq apply(Q[TL], SB) = Q[TL']
-  if TL' := apply*(TL, SB) .
+ eq apply(Q[TL], SB) = Q[apply*(TL, SB)] .
  eq apply(V, V <- T ; SB) = T .
  eq apply(T, SB) = T [owise] .
 
@@ -174,7 +173,7 @@ fmod TA/BOUNDED-RED is
  eq reduce(SRL) = SRL [owise] .
 
  op solveCondition : Module HClSet{TA} Substitution Condition{TA} Bound Bound ConditionStack SearchedTermSet
-                     Term Term -> SearchResultList .
+                     Term Term -> SearchResultList [memo] .
  ceq solveCondition(M, HCS, SB, true, NSB, NCB, CS, STS, PAT, RHS) =
                                         [SB, CS, NSB]
                                         if SB? :: Substitution
@@ -191,12 +190,12 @@ fmod TA/BOUNDED-RED is
   if not (metaMatch(M, apply(makeFresh(PAT), SB), apply(RHS, SB), nil, 0) :: Substitution) /\
      [SB?, CS', NSB'''] := solveCondition(M, HCS, CS, NCB, STS) .
  ceq solveCondition(M, HCS, SB, Eq[LA]{L = R} /\ COND, NSB, NCB, CS, STS, PAT, RHS) =
-                                   solveCondition(M, HCS, SB, COND, NSB'', NCB, CS', STS, PAT, RHS)
+                                   solveCondition(M, HCS, (SB ; SB''), COND, NSB'', NCB, CS', STS, PAT, RHS)
   if L' := apply(L, SB) /\
      R' := apply(R, SB) /\
-     [L'', NSB'] := $boundedRed(M, L', HCS, NSB, NCB, L' & STS) /\
-     [R'', NSB''] := $boundedRed(M, R', HCS, NSB', NCB, R' & STS) /\
-     L'' == R'' /\
+     [L'', NSB'] := $boundedRed(M, L', HCS, NSB, NCB, STS) /\
+     [R'', NSB''] := $boundedRed(M, R', HCS, NSB', NCB, STS) /\
+     SB'' := $eqSolve(M, L'', R'') /\
      CS' := < L, R > CS .
  ceq solveCondition(M, HCS, SB, Eq[LA]{L = R} /\ COND, NSB, NCB, CS, STS, PAT, RHS) =
                                         if SB? :: Substitution
@@ -205,30 +204,52 @@ fmod TA/BOUNDED-RED is
                                         fi
   if L' := apply(L, SB) /\
      R' := apply(R, SB) /\
-     [L'', NSB'] := $boundedRed(M, L', HCS, NSB, NCB, L' & STS) /\
-     [R'', NSB''] := $boundedRed(M, R', HCS, NSB', NCB, R' & STS) /\
-     L'' =/= R'' /\
+     [L'', NSB'] := $boundedRed(M, L', HCS, NSB, NCB, STS) /\
+     [R'', NSB''] := $boundedRed(M, R', HCS, NSB', NCB, STS) /\
+     not $eqSolve(M, L'', R'') :: Substitution /\
      [SB?, CS', NSB'''] := solveCondition(M, HCS, CS, NCB, STS) .
  ceq solveCondition(M, HCS, SB, Trans[LA]{L =( A )> R} /\ COND, NSB, NCB, CS, STS, PAT, RHS) =
                                         if SB? :: Substitution
                                         then solveCondition(M, HCS, SB?, COND, NSB''', NCB, CS'', STS, PAT, RHS)
-                                        else [noMatch, CS', NSB''']
+                                        else $retryTrans(M, HCS, Trans[LA]{L =( A )> R} /\ COND, NCB, STS, PAT, RHS,
+                                                         solveCondition(M, HCS, CS, NCB, STS))
                                         fi
   if L' := apply(L, SB) /\
      R' := apply(R, SB) /\
-     [L'', NSB'] := $boundedRed(M, L', HCS, NSB, NCB, L' & STS) /\
-     [R'', NSB''] := $boundedRed(M, R', HCS, NSB', NCB, R' & STS) /\
+     [L'', NSB'] := $boundedRed(M, L', HCS, NSB, NCB, STS) /\
+     [R'', NSB''] := $boundedRed(M, R', HCS, NSB', NCB, STS) /\
      A' := apply(A, SB) /\
      CS' := < L, A, R'', SB, [L'', A', NSB'', NCB], empty > /\
      [SB?, CS'', NSB'''] := solveCondition(M, HCS, CS' CS, NCB, [L'', A'] & STS) .
  eq solveCondition(M, HCS, SB, COND, NSB, NCB, CS, STS, PAT, RHS) = [noMatch, CS, NSB] [owise] .
 
- op freshVar : Module Term -> Variable .
+ *** Solving an equational condition, once both sides are reduced: they are
+ *** equal, possibly modulo axioms, or one of them contains variables not yet
+ *** bound (introduced by the condition) and matches the other one, so that
+ *** conditions such as R = P' | Q bind R.
+ op $eqSolve : Module Term Term -> Substitution? .
+ eq $eqSolve(M, L, R) =
+      if L == R then none
+      else if metaMatch(M, L, R, nil, 0) :: Substitution then metaMatch(M, L, R, nil, 0)
+      else metaMatch(M, R, L, nil, 0) fi fi .
+
+ *** The transition condition has no (more) solutions for the current values of
+ *** the previous conditions: backtrack to the next solution of the previous
+ *** conditions, as for equational conditions, and solve it again.
+ op $retryTrans : Module HClSet{TA} Condition{TA} Bound SearchedTermSet Term Term SearchResult
+                  -> SearchResultList .
+ eq $retryTrans(M, HCS, COND, NCB, STS, PAT, RHS, [SB?, CS, NSB]) =
+      if SB? :: Substitution
+      then solveCondition(M, HCS, SB?, COND, NSB, NCB, CS, STS, PAT, RHS)
+      else [noMatch, CS, NSB]
+      fi .
+
+ op freshVar : Module Term -> Variable [memo] .
  ceq freshVar(M, T) = Q
   if Ty := getType(metaReduce(M, T)) /\
      Q := qid("V#$0:" + string(Ty)) .
 
- op makeFresh : Term -> Term .
+ op makeFresh : Term -> Term [memo] .
  ceq makeFresh(T) = apply(T, SB)
   if TS := getVars(T) /\
      SB := freshSB(TS, 0) .
@@ -246,7 +267,7 @@ fmod TA/BOUNDED-RED is
  eq freshSB(mtTS, N) = none .
  eq freshSB(V $ TS, N) = V <- makeFreshVar(V, N) ; freshSB(TS, s(N)) .
 
- op makeFreshVar : Variable Nat -> Variable .
+ op makeFreshVar : Variable Nat -> Variable [memo] .
  ceq makeFreshVar(V, N) = Q
   if St := string(getType(V)) /\
      Q := qid(string(getName(V)) + "#" + string(N, 10) + ":" + St) .
@@ -280,15 +301,15 @@ fmod TA/BOUNDED-RED is
  ceq solveCondition(M, HCS, < CURR, A, PAT, SB, result(SB', NSB) STL, SS > CS, NCB, STS) =
                                                                 solveCondition(M, HCS, < CURR, A, PAT, SB, STL, SS > CS, NCB, STS)
   if not compatible(SB, SB') .
- ceq solveCondition(M, HCS, < L, R > CS, NCB, STS) = if L'' == R''
-                                                     then [SB, CS', NSB'']
+ ceq solveCondition(M, HCS, < L, R > CS, NCB, STS) = if $eqSolve(M, L'', R'') :: Substitution
+                                                     then [(SB ; $eqSolve(M, L'', R'')), < L, R > CS', NSB'']
                                                      else solveCondition(M, HCS, < L, R > CS', NCB, STS)
                                                      fi
   if [SB, CS', NSB] := solveCondition(M, HCS, CS, NCB, STS) /\
      L' := apply(L, SB) /\
      R' := apply(R, SB) /\
-     [L'', NSB'] := $boundedRed(M, L', HCS, NSB, NCB, L' & STS) /\
-     [R'', NSB''] := $boundedRed(M, R', HCS, NSB', NCB, R' & STS) .
+     [L'', NSB'] := $boundedRed(M, L', HCS, NSB, NCB, STS) /\
+     [R'', NSB''] := $boundedRed(M, R', HCS, NSB', NCB, STS) .
  ceq solveCondition(M, HCS, < CURR, A, PAT, SB, mtSTL, SS > CS, NCB, STS) = solveCondition(M, HCS, CS'', NCB, STS)
   if [SB', CS', NSB] := solveCondition(M, HCS, CS, NCB, STS) /\
      L' := apply(CURR, SB') /\
@@ -312,10 +333,10 @@ fmod TA/BOUNDED-RED is
 
  op boundedRed : Module Term HClSet{TA} Bound Bound -> ResultPair .
  ceq boundedRed(M, T, HCS, NSB, NCB) = {T', Ty}
-  if T' := getTerm($boundedRed(M, T, HCS, NSB, NCB, T)) /\
+  if T' := getTerm($boundedRed(M, T, HCS, NSB, NCB, mtSTS)) /\
      Ty := getType(metaNormalize(M, T')) .
 
- op $boundedRed : Module Term HClSet{TA} Bound Bound SearchedTermSet -> ReductionTuple .
+ op $boundedRed : Module Term HClSet{TA} Bound Bound SearchedTermSet -> ReductionTuple [memo] .
  ceq $boundedRed(M, T, HCS, NSB, NCB, STS) = $boundedRed(M, T', HCS, NSB', NCB, STS)
   if noZero(NSB) /\
      [T', NSB'] := oneStep(M, T, HCS, NSB, NCB, STS) .
@@ -358,8 +379,9 @@ fmod TA/BOUNDED-RED is
                   STL allTermsOneStepOneClause(M, T, A, PAT, HC, HCS, NSB, NCB, s(N), (SS, SS'), STS)
   if cl Trans[LA]{L =( A' )> R} if COND [AtS] . := HC /\
      noZero(NSB) /\
-     (noZero(NCB) or COND == true) /\
-     {SB, CTXT} := metaXmatch(M, L, T, nil, 0, unbounded, N) /\
+     (COND == true or-else noZero(NCB)) /\
+     $mayMatch(M, L, T) /\
+     {SB, CTXT} := metaXmatch(M, L, T, nil, 0, 0, N) /\
      NSB' := minus(NSB, 1) /\
      NCB' := if COND == true
              then NCB
@@ -375,7 +397,13 @@ fmod TA/BOUNDED-RED is
      *** SS' := allMatches(M, T'', PAT, ASB', 0, SS) /\
      [SS', STL] := allMatchesFromAllSubs(M, HCS, A, A', reduce(SRL), PAT, ASB, NSB', NCB', R, CTXT, STS, SS, mtSTL) .
      *** STL := createResults(SS', NSB'') .
- eq allTermsOneStepOneClause(M, T, A, PAT, HC, HCS, NSB, NCB, N, SS, STS) = mtSTL [owise] .
+ *** The N-th match of the clause exists but its condition cannot be satisfied:
+ *** try the next match instead of stopping the enumeration.
+ ceq allTermsOneStepOneClause(M, T, A, PAT, HC, HCS, NSB, NCB, N, SS, STS) =
+                  allTermsOneStepOneClause(M, T, A, PAT, HC, HCS, NSB, NCB, s(N), SS, STS)
+  if $hasMatch(M, T, HC, NSB, NCB, N) [owise] .
+ ceq allTermsOneStepOneClause(M, T, A, PAT, HC, HCS, NSB, NCB, N, SS, STS) = mtSTL
+  if not $hasMatch(M, T, HC, NSB, NCB, N) .
 
 
  sort AllMatchesPair .
@@ -389,7 +417,7 @@ fmod TA/BOUNDED-RED is
  ceq allMatchesFromAllSubs(M, HCS, A, A', [SB, CS, NSB] SRL, PAT, ASB, NSB', NCB', R, CTXT, STS, SS, STL) =
                  allMatchesFromAllSubs(M, HCS, A, A', SRL, PAT, ASB, NSB', NCB', R, CTXT, STS, (SS, SS'), STL STL')
   if T' := placeInContext(CTXT, apply(M, R, SB)) /\
-     [T'', NSB'] := $boundedRed(M, T', HCS, NSB', NCB', T' & STS) /\
+     [T'', NSB'] := $boundedRed(M, T', HCS, NSB', NCB', STS) /\
      ASB' := match(M, A, apply(apply(A', ASB), SB)) /\
      SS' := allMatches(M, T'', PAT, ASB', 0, SS) /\
      STL' := createResults(SS', NSB) .
@@ -406,8 +434,9 @@ fmod TA/BOUNDED-RED is
  ceq allTermsOneStepOneClause(M, T, A, A'', PAT, HC, HCS, NSB, NCB, N, SS, STS) = STL' allTermsOneStepOneClause(M, T, A, A'', PAT, HC, HCS, NSB, NCB, s(N), (SS, SS'), STS)
   if cl Trans[LA]{L =( A' )> R} if COND [AtS] . := HC /\
      noZero(NSB) /\
-     (noZero(NCB) or COND == true) /\
-     {SB, CTXT} := metaXmatch(M, L, T, nil, 0, unbounded, N) /\
+     (COND == true or-else noZero(NCB)) /\
+     $mayMatch(M, L, T) /\
+     {SB, CTXT} := metaXmatch(M, L, T, nil, 0, 0, N) /\
      NSB' := minus(NSB, 1) /\
      NCB' := if COND == true
              then NCB
@@ -424,7 +453,22 @@ fmod TA/BOUNDED-RED is
      *** STL := [T'', A'', NSB''', NCB] .
      [SS', STL] := allMatchesFromAllSubs(M, HCS, A, A', reduce(SRL), V, ASB, NSB', NCB', R, CTXT, STS, SS, mtSTL) /\
      STL' := allTermsNextAction(M, A'', PAT, HCS, NCB, STL, V) .
- eq allTermsOneStepOneClause(M, T, A, A', PAT, HC, HCS, NSB, NCB, N, SS, STS) = mtSTL [owise] .
+ ceq allTermsOneStepOneClause(M, T, A, A', PAT, HC, HCS, NSB, NCB, N, SS, STS) =
+                  allTermsOneStepOneClause(M, T, A, A', PAT, HC, HCS, NSB, NCB, s(N), SS, STS)
+  if $hasMatch(M, T, HC, NSB, NCB, N) [owise] .
+ ceq allTermsOneStepOneClause(M, T, A, A', PAT, HC, HCS, NSB, NCB, N, SS, STS) = mtSTL
+  if not $hasMatch(M, T, HC, NSB, NCB, N) .
+
+ *** whether the transition clause HC is applicable within the bounds and its
+ *** left-hand side has an N-th match in T
+ op $hasMatch : Module Term HornClause{TA} Bound Bound Nat -> Bool .
+ ceq $hasMatch(M, T, HC, NSB, NCB, N) = true
+  if cl Trans[LA]{L =( A' )> R} if COND [AtS] . := HC /\
+     noZero(NSB) /\
+     (COND == true or-else noZero(NCB)) /\
+     $mayMatch(M, L, T) /\
+     {SB, CTXT} := metaXmatch(M, L, T, nil, 0, 0, N) .
+ eq $hasMatch(M, T, HC, NSB, NCB, N) = false [owise] .
 
  op allTermsNextAction : Module Action{TA} Term HClSet{TA} Bound SearchTupleList Variable -> SearchTupleList .
  eq allTermsNextAction(M, A, PAT, HCS, NCB, mtSTL, V) = mtSTL .
@@ -434,19 +478,43 @@ fmod TA/BOUNDED-RED is
  eq allTermsNextAction(M, A, PAT, HCS, NCB, ST STL, V) = allTermsNextAction(M, A, PAT, HCS, NCB, STL, V) [owise] .
 
  op oneStep : Module Term HClSet{TA} Bound Bound SearchedTermSet -> ReductionTuple .
- ceq oneStep(M, T, HCS, NSB, NCB, STS) = [T', NSB'] *** NSB''?
-  if cl Eq[LA]{L = R} if COND [AtS] . HCS' := HCS /\
-     noZero(NSB) /\
-     (noZero(NCB) or COND == true) /\
-     {SB, CTXT} := metaXmatch(M, L, T, nil, 0, unbounded, 0) /\
+ ceq oneStep(M, T, HCS, NSB, NCB, STS) = [T', NSB']
+  if noZero(NSB) /\
+     $filterInfo(FOPS, FREE) := $filterInfo(M) /\
+     FS := $feats(T) /\
+     B? := not $hasUnfilterable(FS, FOPS) /\
+     HC HCS' := HCS /\
+     cl Eq[LA]{L = R} if COND [AtS] . := HC /\
+     (COND == true or-else noZero(NCB)) /\
+     $mayMatch(L, FS, B?, $filterInfo(FOPS, FREE)) /\
+     [T', NSB'] := $oneStepClause(M, T, HC, HCS, NSB, NCB, STS, 0) .
+ eq oneStep(M, T, HCS, NSB, NCB, STS) = noReduction [owise] .
+
+ *** One rewrite step with the equation HC, using its N-th match in T (any
+ *** position, any matching modulo axioms) whose condition holds. If the
+ *** condition of the N-th match fails, the next match is tried, so that the
+ *** equation is not discarded because of the first match only.
+ op $oneStepClause : Module Term HornClause{TA} HClSet{TA} Bound Bound SearchedTermSet Nat
+                     -> ReductionTuple .
+ ceq $oneStepClause(M, T, HC, HCS, NSB, NCB, STS, N) =
+      $oneStepMatch(M, T, HC, HCS, NSB, NCB, STS, N, metaXmatch(M, L, T, nil, 0, unbounded, N))
+  if cl Eq[LA]{L = R} if COND [AtS] . := HC .
+
+ *** the N-th match, computed only once
+ op $oneStepMatch : Module Term HornClause{TA} HClSet{TA} Bound Bound SearchedTermSet Nat MatchPair?
+                    -> ReductionTuple .
+ eq $oneStepMatch(M, T, HC, HCS, NSB, NCB, STS, N, noMatch) = noReduction .
+ ceq $oneStepMatch(M, T, HC, HCS, NSB, NCB, STS, N, {SB, CTXT}) = [T', NSB']
+  if cl Eq[LA]{L = R} if COND [AtS] . := HC /\
      NSB' := minus(NSB, 1) /\
      NCB' := if COND == true
              then NCB
              else minus(NCB, 1)
              fi /\
-     [SB', CS, NSB''] SRL := solveCondition(M, HCS, SB, COND, NSB', NCB', mtCS, STS, R, R) /\ *** Needed PAT and RHS?
+     [SB', CS, NSB''] SRL := solveCondition(M, HCS, SB, COND, NSB', NCB', mtCS, STS, R, R) /\
      T' := placeInContext(CTXT, apply(M, R, SB')) .
- eq oneStep(M, T, HCS, NSB, NCB, STS) = noReduction [owise] .
+ eq $oneStepMatch(M, T, HC, HCS, NSB, NCB, STS, N, {SB, CTXT}) =
+      $oneStepClause(M, T, HC, HCS, NSB, NCB, STS, s(N)) [owise] .
 
  op compatible : Substitution Substitution -> Bool .
  ceq compatible((V <- T ; SB), (V <- T' ; SB')) = false
@@ -455,8 +523,151 @@ fmod TA/BOUNDED-RED is
  eq compatible(SB, SB') = true [owise] .
 
  op noZero : Bound -> Bool .
- eq noZero(0) = false .
- eq noZero(B) = true [owise] .
+ eq noZero(B) = B =/= 0 .
+
+ *** Cheap pre-filter for metaXmatch. The features of a term are the symbols
+ *** occurring in it, the pairs of parent and child symbols at adjacent
+ *** positions and, for operators with neither assoc nor comm, the argument
+ *** position of the child. Constants are identified by their name. A left-hand
+ *** side L can only match somewhere in T if every feature required by L is
+ *** present in T, so other clauses are skipped without calling metaXmatch.
+ *** Only operators declared in the module without identity or iter attributes
+ *** give rise to requirements, since the others can match terms in which they
+ *** do not occur, and pair features are only used when T has no other symbols.
+ vars FOPS FREE QS QS' : QidSet .
+ var  ODS : OpDeclSet .
+ var  TyL : TypeList .
+ var  B? : Bool .
+ var  Q' : Qid .
+ var  TL' : TermList .
+ var  K : Nat .
+
+ sort FilterInfo .
+ op $filterInfo : QidSet QidSet -> FilterInfo [ctor] .
+ var  FI : FilterInfo .
+
+ op $filterInfo : Module -> FilterInfo [memo] .
+ eq $filterInfo(M) = $mkFilterInfo(getOps(M), none, none, none) .
+
+ *** arguments: remaining declarations, all operators, operators with an
+ *** identity or iter attribute, operators with an assoc or comm attribute
+ vars ALL COLL AC : QidSet .
+ op $mkFilterInfo : OpDeclSet QidSet QidSet QidSet -> FilterInfo .
+ eq $mkFilterInfo((op Q : TyL -> Ty [AtS] .) ODS, ALL, COLL, AC) =
+      $mkFilterInfo(ODS, Q ; ALL,
+                  if $collapses(AtS) then Q ; COLL else COLL fi,
+                  if $ac(AtS) then Q ; AC else AC fi) .
+ eq $mkFilterInfo(none, ALL, COLL, AC) = $filterInfo($minus(ALL, COLL), $minus($minus(ALL, COLL), AC)) .
+
+ op $minus : QidSet QidSet -> QidSet .
+ eq $minus(Q ; QS, QS') = if $in(Q, QS') then none else Q fi ; $minus(QS, QS') .
+ eq $minus(none, QS') = none .
+
+ op $collapses : AttrSet -> Bool .
+ eq $collapses(id(T) AtS) = true .
+ eq $collapses(left-id(T) AtS) = true .
+ eq $collapses(right-id(T) AtS) = true .
+ eq $collapses(iter AtS) = true .
+ eq $collapses(AtS) = false [owise] .
+
+ op $ac : AttrSet -> Bool .
+ eq $ac(assoc AtS) = true .
+ eq $ac(comm AtS) = true .
+ eq $ac(AtS) = false [owise] .
+
+ op $in : Qid QidSet -> Bool .
+ eq $in(Q, Q ; QS) = true .
+ eq $in(Q, QS) = false [owise] .
+
+ sorts FilterFeature FilterFeatureSet .
+ subsort FilterFeature < FilterFeatureSet .
+ op $top : Qid -> FilterFeature [ctor] .
+ op $cst : Qid -> FilterFeature [ctor] .
+ op $pr : Qid Qid -> FilterFeature [ctor] .
+ op $pr : Qid Nat Qid -> FilterFeature [ctor] .
+ op $noF : -> FilterFeatureSet [ctor] .
+ op _%_ : FilterFeatureSet FilterFeatureSet -> FilterFeatureSet [ctor assoc comm id: $noF] .
+ vars F F' : FilterFeature .
+ vars FS FS' : FilterFeatureSet .
+ eq F % F = F .
+
+ *** name of the top symbol of a non-variable term
+ op $hd : Term ~> Qid .
+ eq $hd(Q[TL]) = Q .
+ eq $hd(C) = $cname(C) .
+
+ op $feats : Term -> FilterFeatureSet [memo] .
+ eq $feats(Q[TL]) = $top(Q) % $pairs(Q, TL, 0) % $feats*(TL) .
+ eq $feats(C) = $cst($cname(C)) .
+ eq $feats(V) = $noF .
+
+ op $feats* : TermList -> FilterFeatureSet .
+ eq $feats*(empty) = $noF .
+ eq $feats*((T, TL)) = $feats(T) % $feats*(TL) .
+
+ op $pairs : Qid TermList Nat -> FilterFeatureSet .
+ eq $pairs(Q, empty, K) = $noF .
+ eq $pairs(Q, (V, TL), K) = $pairs(Q, TL, s(K)) .
+ eq $pairs(Q, (T, TL), K) = $pr(Q, $hd(T)) % $pr(Q, K, $hd(T)) % $pairs(Q, TL, s(K)) [owise] .
+
+ op $req : Term FilterInfo -> FilterFeatureSet [memo] .
+ eq $req(Q[TL], FI) = $reqAux(Q[TL], FI) .
+ eq $req(C, FI) = $cst(getName(C)) .
+ eq $req(V, FI) = $noF .
+
+ op $reqAux : Term FilterInfo -> FilterFeatureSet .
+ eq $reqAux(Q[TL], $filterInfo(FOPS, FREE)) =
+      (if $in(Q, FOPS)
+       then $top(Q) % $rpairs(Q, TL, 0, $in(Q, FREE), FOPS)
+       else $noF fi)
+      % $reqAux*(TL, $filterInfo(FOPS, FREE)) .
+ eq $reqAux(C, FI) = $cst(getName(C)) .
+ eq $reqAux(V, FI) = $noF .
+
+ op $reqAux* : TermList FilterInfo -> FilterFeatureSet .
+ eq $reqAux*(empty, FI) = $noF .
+ eq $reqAux*((T, TL), FI) = $reqAux(T, FI) % $reqAux*(TL, FI) .
+
+ *** required pairs for the arguments of an operator Q in FOPS
+ op $rpairs : Qid TermList Nat Bool QidSet -> FilterFeatureSet .
+ eq $rpairs(Q, empty, K, B?, FOPS) = $noF .
+ eq $rpairs(Q, (V, TL), K, B?, FOPS) = $rpairs(Q, TL, s(K), B?, FOPS) .
+ eq $rpairs(Q, (C, TL), K, B?, FOPS) =
+      $pr(Q, $cname(C)) % (if B? then $pr(Q, K, $cname(C)) else $noF fi)
+      % $rpairs(Q, TL, s(K), B?, FOPS) .
+ eq $rpairs(Q, (Q'[TL'], TL), K, B?, FOPS) =
+      (if Q =/= Q' and $in(Q', FOPS)
+       then $pr(Q, Q') % (if B? then $pr(Q, K, Q') else $noF fi)
+       else $noF fi)
+      % $rpairs(Q, TL, s(K), B?, FOPS) .
+
+ op $tops : FilterFeatureSet -> FilterFeatureSet .
+ eq $tops($pr(Q, Q') % FS) = $tops(FS) .
+ eq $tops($pr(Q, K, Q') % FS) = $tops(FS) .
+ eq $tops(FS) = FS [owise] .
+
+ *** whether the term with features FS contains a non-constant symbol outside FOPS
+ op $hasUnfilterable : FilterFeatureSet QidSet -> Bool .
+ eq $hasUnfilterable($top(Q) % FS, FOPS) = if $in(Q, FOPS) then $hasUnfilterable(FS, FOPS) else true fi .
+ eq $hasUnfilterable(FS, FOPS) = false [owise] .
+
+ op $subset : FilterFeatureSet FilterFeatureSet -> Bool .
+ eq $subset($noF, FS') = true .
+ eq $subset(F % FS, F % FS') = $subset(FS, F % FS') .
+ eq $subset(FS, FS') = false [owise] .
+
+ op $cname : Constant -> Qid [memo] .
+ eq $cname(C) = getName(C) .
+
+ *** whether L may match somewhere in T, for the clauses of the transition search
+ op $mayMatch : Module Term Term -> Bool [memo] .
+ ceq $mayMatch(M, L, T) = $mayMatch(L, FS, not $hasUnfilterable(FS, FOPS), $filterInfo(FOPS, FREE))
+  if $filterInfo(FOPS, FREE) := $filterInfo(M) /\
+     FS := $feats(T) .
+
+ op $mayMatch : Term FilterFeatureSet Bool FilterInfo -> Bool .
+ eq $mayMatch(L, FS, true, FI) = $subset($req(L, FI), FS) .
+ eq $mayMatch(L, FS, false, FI) = $subset($tops($req(L, FI)), FS) .
 
  op minus : Bound Nat ~> Bound .
  eq minus(unbounded, N) = unbounded .

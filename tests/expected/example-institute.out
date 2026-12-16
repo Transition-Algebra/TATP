@@ -1,0 +1,2 @@
+Reducing thm-gen| Result: true : Bool
+Checking Institute = (A:Action ) * ; (snd (theorem )) ; (B:Action ) * > Institute| Result: satisfied

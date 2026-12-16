@@ -1,0 +1,7 @@
+# Example files that are also run as regression tests (paths relative to the
+# repository root). They include check/echeck commands as well as reduce.
+examples/fg.ta
+examples/reachable.ta
+examples/db_trans.ta
+examples/institute.ta
+examples/ccs_red.ta

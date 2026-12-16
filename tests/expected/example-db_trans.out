@@ -1,0 +1,5 @@
+Reducing test1| Result: true : Bool
+Reducing test3| Result: test3 : Bool
+Checking user1 = (influenced )> user3| Result: satisfied
+Checking user1 = (influenced )> U:User and user1 =/= U:User = (true ).Bool| Result: satisfied
+Checking user3 = (influenced )> U:User and user3 =/= U:User = (true ).Bool| Result: unknown (try larger bounds )

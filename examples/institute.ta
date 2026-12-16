@@ -17,10 +17,10 @@ spec INSTITUTE is
 endspec
 
 open INSTITUTE
-  set rewrite bound 24
-  set condition bound 4
+  set rewrite bound 40
+  set condition bound 5
   reduce thm-gen
-  `` reduced to `true' in approximately 2 seconds
+  `` reduced to `true' in approximately 1 second (36 and 5 are the least bounds that work)
   echeck Institute =((A:Action)* ; (snd(theorem)) ; (B:Action)*)> Institute
   using (comp comp
          star comp
