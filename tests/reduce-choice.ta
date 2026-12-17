@@ -1,6 +1,6 @@
 ``` Regression tests for choices in the transition search of reduce, alone,
 ``` under a star and followed by more actions. g1 to g5 must reduce to ok;
-``` g6 must not.
+``` g6 must not. g7 needs a star of a choice followed by more actions.
 
 spec CHOICE is
   sort State .
@@ -8,7 +8,7 @@ spec CHOICE is
   sort Action .
   ops a, b, c : () -> Action .
   sort Goal .
-  ops g1, g2, g3, g4, g5, g6, ok : () -> Goal .
+  ops g1, g2, g3, g4, g5, g6, g7, ok : () -> Goal .
   ax s1 =( a )> s2 .
   ax s2 =( a )> s1 .
   ax s2 =( b )> s3 .
@@ -19,6 +19,7 @@ spec CHOICE is
   ax g4 = ok if s1 =( ((a) *) + (c) )> s1 .
   ax g5 = ok if s1 =( ((a) + (c)) ; (b) ; (c) )> s4 .
   ax g6 = ok if s1 =( ((a) + (b)) * ; (c) )> s1 .
+  ax g7 = ok if s1 =( ((a) + (b)) * ; (c) )> s4 .
 endspec
 
 open CHOICE
@@ -28,4 +29,5 @@ open CHOICE
   reduce g4
   reduce g5
   reduce g6
+  reduce g7
 close

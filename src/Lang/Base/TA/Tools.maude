@@ -108,6 +108,9 @@ fmod TA/CONDITION-SEARCH is
  *** visited(T, A): the search of A from T is in progress on the current path
  *** of the transition search; meeting it again means a cycle, which is cut
  op visited : Term Action{TA} -> SearchedTerm [ctor] .
+ *** expanding(T, A): A is being unfolded from T without any step taken yet
+ *** (a star around something that may take no step, as in (B *) *)
+ op expanding : Term Action{TA} -> SearchedTerm [ctor] .
 
  op _in_ : SearchedTerm SearchedTermSet -> Bool .
  eq ST in (ST & STS) = true .
@@ -341,10 +344,13 @@ fmod TA/BOUNDED-RED is
      Ty := getType(metaNormalize(M, T')) .
 
  op $boundedRed : Module Term HClSet{TA} Bound Bound SearchedTermSet -> ReductionTuple [memo] .
- ceq $boundedRed(M, T, HCS, NSB, NCB, STS) = $boundedRed(M, T', HCS, NSB', NCB, STS)
+ eq $boundedRed(M, T, HCS, NSB, NCB, STS) = $boundedRedLoop(M, T, HCS, NSB, NCB, STS) .
+
+ op $boundedRedLoop : Module Term HClSet{TA} Bound Bound SearchedTermSet -> ReductionTuple .
+ ceq $boundedRedLoop(M, T, HCS, NSB, NCB, STS) = $boundedRedLoop(M, T', HCS, NSB', NCB, STS)
   if noZero(NSB) /\
      [T', NSB'] := oneStep(M, T, HCS, NSB, NCB, STS) .
- eq $boundedRed(M, T, HCS, NSB, NCB, STS) = [T, NSB] [owise] .
+ eq $boundedRedLoop(M, T, HCS, NSB, NCB, STS) = [T, NSB] [owise] .
 
  op allTermsOneStep : Module Term Action{TA} Term HClSet{TA} Bound Bound SubstitutionSet SearchedTermSet -> SearchTupleList .
  eq allTermsOneStep(M, T, A + A', PAT, HCS, NSB, NCB, SS, STS) =
@@ -357,15 +363,24 @@ fmod TA/BOUNDED-RED is
           else allTermsOneStep(M, T, A', PAT, HCS, NSB, NCB, SS, [T, A'] & STS)
           fi .
  ceq allTermsOneStep(M, T, A *, PAT, HCS, NSB, NCB, SS, STS) =
-                 STL allTermsOneStep(M, T, A ; (A *), PAT, HCS, NSB, NCB, SS, visited(T, A *) & STS)
+                 STL
+                 if expanding(T, A *) in STS
+                 then mtSTL
+                 else allTermsOneStep(M, T, A ; (A *), PAT, HCS, NSB, NCB, SS, expanding(T, A *) & STS)
+                 fi
   if SS' := allMatches(M, T, PAT, none, 0, SS) /\
      STL := createResults(SS', NSB) [print "A* - T: " T " STS " STS " SS' " SS'] .
  *** a choice followed by more actions: distribute the rest over the choice
  eq allTermsOneStep(M, T, (A + A') ; A'', PAT, HCS, NSB, NCB, SS, STS) =
              allTermsOneStep(M, T, (A ; A'') + (A' ; A''), PAT, HCS, NSB, NCB, SS, STS) .
+ *** zero iterations, or one iteration of A (which may itself be compound)
+ *** followed by the rest
  eq allTermsOneStep(M, T, (A *) ; A', PAT, HCS, NSB, NCB, SS, STS) =
              allTermsOneStep(M, T, A', PAT, HCS, NSB, NCB, SS, STS)
-             allTermsOneStep(M, T, A, (A *) ; A', PAT, HCS, HCS, NSB, NCB, SS, STS) [print "A* ; A'"] .
+             if expanding(T, (A *) ; A') in STS
+             then mtSTL
+             else allTermsOneStep(M, T, A ; ((A *) ; A'), PAT, HCS, NSB, NCB, SS, expanding(T, (A *) ; A') & STS)
+             fi [print "A* ; A'"] .
  eq allTermsOneStep(M, T, A ; A', PAT, HCS, NSB, NCB, SS, STS) =
              allTermsOneStep(M, T, A, A', PAT, HCS, HCS, NSB, NCB, SS, STS) [owise] .
  eq allTermsOneStep(M, T, A, PAT, HCS, NSB, NCB, SS, STS) = allTermsOneStep(M, T, A, PAT, HCS, HCS, NSB, NCB, SS, STS) [owise] .
@@ -494,13 +509,14 @@ fmod TA/BOUNDED-RED is
 
  op $noVisited : SearchedTermSet -> SearchedTermSet .
  eq $noVisited(visited(T, A) & STS) = $noVisited(STS) .
+ eq $noVisited(expanding(T, A) & STS) = $noVisited(STS) .
  eq $noVisited(STS) = STS [owise] .
 
  op oneStep : Module Term HClSet{TA} Bound Bound SearchedTermSet -> ReductionTuple .
  ceq oneStep(M, T, HCS, NSB, NCB, STS) = [T', NSB']
   if noZero(NSB) /\
      $filterInfo(FOPS, FREE) := $filterInfo(M) /\
-     FS := $feats(T) /\
+     FS := $featsRec(T, FREE) /\
      B? := not $hasUnfilterable(FS, FOPS) /\
      HC HCS' := HCS /\
      cl Eq[LA]{L = R} if COND [AtS] . := HC /\
@@ -615,19 +631,29 @@ fmod TA/BOUNDED-RED is
  eq $hd(Q[TL]) = Q .
  eq $hd(C) = $cname(C) .
 
- op $feats : Term -> FilterFeatureSet [memo] .
- eq $feats(Q[TL]) = $top(Q) % $pairs(Q, TL, 0) % $feats*(TL) .
- eq $feats(C) = $cst($cname(C)) .
- eq $feats(V) = $noF .
+ op $feats : Term QidSet -> FilterFeatureSet [memo] .
+ eq $feats(T, FREE) = $featsRec(T, FREE) .
 
- op $feats* : TermList -> FilterFeatureSet .
- eq $feats*(empty) = $noF .
- eq $feats*((T, TL)) = $feats(T) % $feats*(TL) .
+ op $featsRec : Term QidSet -> FilterFeatureSet .
+ eq $featsRec(Q[TL], FREE) = $featsArgs(Q, TL, 0, $in(Q, FREE), FREE, $top(Q)) .
+ eq $featsRec(C, FREE) = $cst($cname(C)) .
+ eq $featsRec(V, FREE) = $noF .
 
- op $pairs : Qid TermList Nat -> FilterFeatureSet .
- eq $pairs(Q, empty, K) = $noF .
- eq $pairs(Q, (V, TL), K) = $pairs(Q, TL, s(K)) .
- eq $pairs(Q, (T, TL), K) = $pr(Q, $hd(T)) % $pr(Q, K, $hd(T)) % $pairs(Q, TL, s(K)) [owise] .
+ op $featsArgs : Qid TermList Nat Bool QidSet FilterFeatureSet -> FilterFeatureSet .
+ eq $featsArgs(Q, empty, K, B?, FREE, FS) = FS .
+ eq $featsArgs(Q, (V, TL), K, B?, FREE, FS) = $featsArgs(Q, TL, s(K), B?, FREE, FS) .
+ eq $featsArgs(Q, (T, TL), K, B?, FREE, FS) =
+      $featsArgs(Q, TL, s(K), B?, FREE,
+        $addAll($featsRec(T, FREE),
+          $addF($pr(Q, $hd(T)), if B? then $addF($pr(Q, K, $hd(T)), FS) else FS fi))) [owise] .
+
+ op $addF : FilterFeature FilterFeatureSet -> FilterFeatureSet .
+ eq $addF(F, F % FS) = F % FS .
+ eq $addF(F, FS) = F % FS [owise] .
+
+ op $addAll : FilterFeatureSet FilterFeatureSet -> FilterFeatureSet .
+ eq $addAll($noF, FS') = FS' .
+ eq $addAll(F % FS, FS') = $addAll(FS, $addF(F, FS')) .
 
  op $req : Term FilterInfo -> FilterFeatureSet [memo] .
  eq $req(Q[TL], FI) = $reqAux(Q[TL], FI) .
@@ -682,7 +708,7 @@ fmod TA/BOUNDED-RED is
  op $mayMatch : Module Term Term -> Bool [memo] .
  ceq $mayMatch(M, L, T) = $mayMatch(L, FS, not $hasUnfilterable(FS, FOPS), $filterInfo(FOPS, FREE))
   if $filterInfo(FOPS, FREE) := $filterInfo(M) /\
-     FS := $feats(T) .
+     FS := $feats(T, FREE) .
 
  op $mayMatch : Term FilterFeatureSet Bool FilterInfo -> Bool .
  eq $mayMatch(L, FS, true, FI) = $subset($req(L, FI), FS) .
