@@ -324,6 +324,7 @@ fmod TA/CMD is
   op Cmd[_]{set unification bound_} : TA Bound -> Cmd{TA} [ctor] .
   op Cmd[_]{set condition bound_} : TA Bound -> Cmd{TA} [ctor] .
   op Cmd[_]{set rewrite bound_} : TA Bound -> Cmd{TA} [ctor] .
+  op Cmd[_]{set reduce strategy_} : TA Qid -> Cmd{TA} [ctor] .
 endfm
 
 ********************************************************************************

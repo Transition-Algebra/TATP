@@ -1,6 +1,6 @@
 ``` Regression tests for equational steps of reduce: an equation whose condition
 ``` fails at its first match must still be tried at its other matches
-``` (other positions and other AC matchings).
+``` (other positions and other AC matchings). Run with both strategies.
 
 spec EQPOS is
   sorts Nat, Bag .
@@ -20,6 +20,13 @@ spec EQPOS is
 endspec
 
 open EQPOS
+  set reduce strategy axiom-order
+  reduce g(f(0), f(s(0)))
+  reduce g(f(s(0)), f(0))
+  reduce p(0) + p(s(0)) + p(0)
+  reduce h(s(0))
+  reduce h(0)
+  set reduce strategy leftmost-innermost
   reduce g(f(0), f(s(0)))
   reduce g(f(s(0)), f(0))
   reduce p(0) + p(s(0)) + p(0)

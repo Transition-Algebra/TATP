@@ -58,6 +58,7 @@ mod TA/PROCESSOR { P :: PID } is
   op unification-bound : TA -> AttrName [ctor] .
   op condition-bound : TA -> AttrName [ctor] .
   op rewrite-bound : TA -> AttrName [ctor] .
+  op reduce-strategy : TA -> AttrName [ctor] .
 
   *** auxiliary operations  - - - - - - - - - - - - - - - - - - - - - - - - - --
   op narrowing-bound : TA AttributeSet -> Bound .
@@ -79,6 +80,11 @@ mod TA/PROCESSOR { P :: PID } is
   ceq rewrite-bound(L, Atts) = B
    if AttrValue(B) := (Atts).get(rewrite-bound(L)) .
   eq rewrite-bound(L, Atts) = unbounded [owise] .
+
+  op reduce-strategy : TA AttributeSet -> Qid .
+  ceq reduce-strategy(L, Atts) = N
+   if AttrValue(N) := (Atts).get(reduce-strategy(L)) .
+  eq reduce-strategy(L, Atts) = 'leftmost-innermost [owise] .
 
   *** rules  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   crl [TA:parse] :
@@ -113,7 +119,7 @@ mod TA/PROCESSOR { P :: PID } is
       /\ FDS := read-formulae(L, sens(SB))
       /\ C := condition-bound(L, Atts)
       /\ R := rewrite-bound(L, Atts)
-      /\ RP := reduce(L, plain-term(T), M, Horn-clauses(FDS), C, R) .
+      /\ RP := reduce(L, plain-term(T), M, Horn-clauses(FDS), C, R, reduce-strategy(L, Atts)) .
 
   crl [TA:red] :
     < $[P] : PROC | executing I command, Atts >
@@ -197,6 +203,12 @@ mod TA/PROCESSOR { P :: PID } is
     < $[P] : PROC | executing I command, Atts >
     do($[P], Cmd[L]{set rewrite bound B}, SB)
    => < $[P] : PROC | running, (Atts).set(rewrite-bound(L), AttrValue(B)) >
+    processed(I, $[P]) .
+
+  rl [TA:set-reduce-strategy] :
+    < $[P] : PROC | executing I command, Atts >
+    do($[P], Cmd[L]{set reduce strategy N}, SB)
+   => < $[P] : PROC | running, (Atts).set(reduce-strategy(L), AttrValue(N)) >
     processed(I, $[P]) .
 endm
 

@@ -259,6 +259,7 @@ fmod TA/LANGUAGE is
           |  "set unification bound_" : 'Bound [format('b 's 's 'so 'd)]
           |  "set condition bound_" : 'Bound [format('b 's 's 'so 'd)]
           |  "set rewrite bound_" : 'Bound [format('b 's 's 'so 'd)]
+          |  "set reduce strategy_" : 'Strategy [format('b 's 's 'so 'd)]
        'Sort
          ::= token "sort" [exclude ("," "(" ")")]
        'NeSymbolList
@@ -277,6 +278,8 @@ fmod TA/LANGUAGE is
          ::= bubble "ruleList" [balanced-parentheses exclude ("&")]
        'Bound
          ::= token "bound"
+       'Strategy
+         ::= token "strategy"
      endgr .
 endfm
 
@@ -529,6 +532,8 @@ fmod TA/READ is
    = Cmd[L]{set condition bound read-bound(L, B)} .
   eq read-cmd(L, {'set`rewrite`bound_[B] : 'Command})
    = Cmd[L]{set rewrite bound read-bound(L, B)} .
+  eq read-cmd(L, {'set`reduce`strategy_[B] : 'Command})
+   = Cmd[L]{set reduce strategy read-qid(B)} .
 
   *** read bound  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - --
   op read-bound : TA ATerm ~> Bound .
@@ -1296,6 +1301,9 @@ fmod TA/PARSING is
   eq analyse L command {'set`rewrite`bound_[$B] : 'Command}
    = try { 'set`rewrite`bound_[analyse L bound ($B)] : 'Command } .
 
+  eq analyse L command {'set`reduce`strategy_[$B] : 'Command}
+   = try { 'set`reduce`strategy_[analyse L strategy ($B)] : 'Command } .
+
   *** analyse $declaration  - - - - - - - - - - - - - - - - - - - - - - - - - --
   op analyse_$declaration : TA -> AnalysisAction{TA} .
   ceq analyse L $declaration {$[D] : 'Declaration} in SAS
@@ -1325,6 +1333,21 @@ fmod TA/PARSING is
 
   eq solve L rule-list {$[RL] : 'RuleList}
    = return {RL : 'RuleList} .
+
+  *** analyse strategy  - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+  *** strategies of the reduce command: leftmost-innermost (the default, also
+  *** called default) and axiom-order (the first equation in the order of the
+  *** axioms, at the first position where it applies and its condition holds)
+  op analyse_strategy : TA -> AnalysisAction{TA} .
+
+  ceq analyse L strategy {$[B] : 'Strategy}
+   = check (QI == 'default or QI == 'leftmost-innermost or QI == 'axiom-order)
+     and-then return {B : 'Strategy}
+     or-else
+     fail ('syntax 'error: spaced-emph(QI)
+      'is 'not 'a 'valid 'reduce 'strategy '`( 'leftmost-innermost 'or 'axiom-order '`),
+      (at term (B), include context))
+   if QI := read-qid(B) .
 
   *** analyse bound  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   op analyse_bound : TA -> AnalysisAction{TA} .

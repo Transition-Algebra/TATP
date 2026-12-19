@@ -35,6 +35,7 @@ TATP supports the following commands:
 - **reduce SEN**, to check whether the clause **SEN** holds by using reduction.
 - **set condition bound BND**, to set the maximum depth used for conditions when using **reduce** to **BND**. The special value **infinity** can be used to express that it is unbounded.
 - **set rewrite bound BND**, to set the maximum number of steps when using **reduce** to **BND**. The special value **infinity** can be used to express that it is unbounded.
+- **set reduce strategy STRAT**, to choose the strategy used by **reduce**. **leftmost-innermost**, the default (also called **default**), reduces the arguments of a term, from left to right, before trying equations at its top, as Maude does. **axiom-order** applies, at each step, the first equation in the order of the axioms, at the first position where it applies and its condition holds; it is usually much slower with conditional equations, since their conditions are evaluated on arguments that are not reduced yet. Both give the same results for confluent and terminating specifications without bounds; with finite bounds, or in specifications that are not confluent, they may differ, and **leftmost-innermost** does not terminate if an argument that an equation would discard does not terminate.
 - **eof**, which stands for *end of file*. The text after **eof** will not be considered by the tool.
 - **quit**, to exit the system.
 

@@ -1,6 +1,7 @@
 ``` Regression tests for the metaXmatch pre-filter of reduce: identity (id:)
 ``` operators that collapse, assoc/comm operators, overloaded operators and
-``` constants. The results must be the same as without the filter.
+``` constants. The results must be the same as without the filter. The
+``` filter is used by the axiom-order strategy, so it is set explicitly.
 
 spec EDGE is
   sorts Elt, List, Nat, Bag .
@@ -43,6 +44,7 @@ spec EDGE is
 endspec
 
 open EDGE
+  set reduce strategy axiom-order
   reduce f(item(x))
   reduce f(item(x) item(y))
   reduce f(item(x) nil item(z))

@@ -28,6 +28,14 @@ if [ $# -eq 0 ]; then
   set -- $(cd "$root" && ls tests/*.ta) $(grep -v '^#' "$root/tests/examples.list")
 fi
 
+# Maude must be an executable file or a command in the PATH (shell aliases are
+# not visible to this script)
+if ! command -v "$MAUDE" > /dev/null 2>&1; then
+  echo "ERROR: Maude not found: '$MAUDE'. Put it in the PATH or set MAUDE, e.g." >&2
+  echo "       MAUDE=/path/to/maude tests/run-tests.sh" >&2
+  exit 2
+fi
+
 mkdir -p "$root/tests/expected"
 failed=0
 for t in "$@"; do
@@ -49,12 +57,19 @@ for t in "$@"; do
          inb && /^\|_/ {print line; inb=0; next}
          inb {sub(/^ +/, " "); line=line $0}
          /^Warning/ {print}' > "$actual"
-  rm -f "$raw"
   if [ -n "$limit" ] && [ $status -eq 124 ]; then
     echo "TIMEOUT  $name (more than ${TIMEOUT}s)"; failed=1
-    rm -f "$actual"
+    rm -f "$actual" "$raw"
     continue
   fi
+  if ! grep -q 'Welcome to TATP' "$raw"; then
+    echo "ERROR    $name: TATP did not start; first lines of the output:"
+    head -5 "$raw" | sed 's/^/         /'
+    failed=1
+    rm -f "$actual" "$raw"
+    continue
+  fi
+  rm -f "$raw"
   if [ "$update" = yes ]; then
     cp "$actual" "$expected"
     echo "updated  $name (${secs}s)"

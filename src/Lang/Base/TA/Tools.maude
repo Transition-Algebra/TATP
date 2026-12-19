@@ -339,12 +339,26 @@ fmod TA/BOUNDED-RED is
  eq getTerm([T, SB, NSB]) = T .
 
  op boundedRed : Module Term HClSet{TA} Bound Bound -> ResultPair .
- ceq boundedRed(M, T, HCS, NSB, NCB) = {T', Ty}
+ eq boundedRed(M, T, HCS, NSB, NCB) = boundedRed(M, T, HCS, NSB, NCB, 'leftmost-innermost) .
+
+ *** with a strategy: 'axiom-order, or else leftmost-innermost (the default)
+ op boundedRed : Module Term HClSet{TA} Bound Bound Qid -> ResultPair .
+ ceq boundedRed(M, T, HCS, NSB, NCB, 'axiom-order) = {T', Ty}
   if T' := getTerm($boundedRed(M, T, HCS, NSB, NCB, mtSTS)) /\
      Ty := getType(metaNormalize(M, T')) .
+ ceq boundedRed(M, T, HCS, NSB, NCB, Q) = {getTerm(RP), getType(RP)}
+  if Q =/= 'axiom-order /\
+     RP := metaNormalize(M, getTerm($boundedRed(M, T, HCS, NSB, NCB, liStrategy))) .
 
+ *** Only the entry is memoized, not every intermediate term of the reduction:
+ *** the same subterms are reduced again and again when solving conditions,
+ *** while intermediate terms are rarely asked for and are costly to store.
  op $boundedRed : Module Term HClSet{TA} Bound Bound SearchedTermSet -> ReductionTuple [memo] .
- eq $boundedRed(M, T, HCS, NSB, NCB, STS) = $boundedRedLoop(M, T, HCS, NSB, NCB, STS) .
+ eq $boundedRed(M, T, HCS, NSB, NCB, STS) =
+      if liStrategy in STS
+      then $normLI(M, T, HCS, NSB, NCB, STS)
+      else $boundedRedLoop(M, T, HCS, NSB, NCB, STS)
+      fi .
 
  op $boundedRedLoop : Module Term HClSet{TA} Bound Bound SearchedTermSet -> ReductionTuple .
  ceq $boundedRedLoop(M, T, HCS, NSB, NCB, STS) = $boundedRedLoop(M, T', HCS, NSB', NCB, STS)
@@ -505,6 +519,7 @@ fmod TA/BOUNDED-RED is
  *** a new search (for the condition of a clause) starts a new path
  op $visitedOnly : SearchedTermSet -> SearchedTermSet .
  eq $visitedOnly(visited(T, A) & STS) = visited(T, A) & $visitedOnly(STS) .
+ eq $visitedOnly(liStrategy & STS) = liStrategy & $visitedOnly(STS) .
  eq $visitedOnly(STS) = mtSTS [owise] .
 
  op $noVisited : SearchedTermSet -> SearchedTermSet .
@@ -631,6 +646,15 @@ fmod TA/BOUNDED-RED is
  eq $hd(Q[TL]) = Q .
  eq $hd(C) = $cname(C) .
 
+ *** positional pairs are only computed for the operators in FREE, the only
+ *** ones for which they are required. The set is built by adding features one
+ *** at a time, so that duplicates are never created: removing them afterwards
+ *** with F % F = F is quadratic for operators with many arguments.
+ *** Not memoized for subterms: memoizing every subterm makes Maude hash every
+ *** node on the path to the rewritten position at each step, which is
+ *** quadratic for deep terms. Equational steps use $featsRec once per step;
+ *** the transition search asks for the same term once per clause, so there
+ *** the whole term is memoized.
  op $feats : Term QidSet -> FilterFeatureSet [memo] .
  eq $feats(T, FREE) = $featsRec(T, FREE) .
 
@@ -722,6 +746,101 @@ fmod TA/BOUNDED-RED is
  op gte : Bound Nat -> Bool .
  eq gte(unbounded, N) = true .
  eq gte(N, N') = N >= N .
+
+ *** LEFTMOST-INNERMOST STRATEGY, the default  - - - - - - - - - - - - - - - - -
+ *** The other strategy, axiom-order, is the one of oneStep: the first equation
+ *** in the order of the axioms, at the first position where it applies.
+ *** Leftmost-innermost is selected by putting liStrategy in the SearchedTermSet, which is passed down
+ *** to every reduction, those of conditions included. The arguments of a term
+ *** are normalized from left to right before equations are tried at its top,
+ *** with metaXmatch at depth 0, so with extension for AC operators. After a
+ *** step, the instance of the right-hand side is normalized in the same way,
+ *** except for the subterms bound by the match of the left-hand side, which are
+ *** already in normal form. Each step counts against the rewrite bound, as with
+ *** the default strategy.
+ op liStrategy : -> SearchedTerm [ctor] .
+
+ vars LT LT' : Term .
+ vars LTL LTL' : TermList .
+ var  RP : ResultPair .
+
+ sort ArgsTuple .
+ op args : TermList Bound -> ArgsTuple [ctor] .
+
+ op $normLI : Module Term HClSet{TA} Bound Bound SearchedTermSet -> ReductionTuple .
+ eq $normLI(M, T, HCS, 0, NCB, STS) = [T, 0] .
+ ceq $normLI(M, Q[TL], HCS, NSB, NCB, STS) = $normTop(M, Q[LTL'], HCS, NSB', NCB, STS)
+  if NSB =/= 0 /\
+     args(LTL', NSB') := $normArgs(M, TL, HCS, NSB, NCB, STS) .
+ eq $normLI(M, T, HCS, NSB, NCB, STS) = $normTop(M, T, HCS, NSB, NCB, STS) [owise] .
+
+ op $normArgs : Module TermList HClSet{TA} Bound Bound SearchedTermSet -> ArgsTuple .
+ eq $normArgs(M, empty, HCS, NSB, NCB, STS) = args(empty, NSB) .
+ ceq $normArgs(M, (T, TL), HCS, NSB, NCB, STS) = args((LT, LTL'), NSB'')
+  if [LT, NSB'] := $normLI(M, T, HCS, NSB, NCB, STS) /\
+     args(LTL', NSB'') := $normArgs(M, TL, HCS, NSB', NCB, STS) .
+
+ *** T has its arguments in normal form: try the equations at its top, in the
+ *** same order as the default strategy
+ op $normTop : Module Term HClSet{TA} Bound Bound SearchedTermSet -> ReductionTuple .
+ ceq $normTop(M, T, HCS, NSB, NCB, STS) = [T', NSB']
+  if noZero(NSB) /\
+     $filterInfo(FOPS, FREE) := $filterInfo(M) /\
+     HC HCS' := HCS /\
+     cl Eq[LA]{L = R} if COND [AtS] . := HC /\
+     (COND == true or-else noZero(NCB)) /\
+     $topOk(L, T, FOPS) /\
+     [T', NSB'] := $liClause(M, T, HC, HCS, NSB, NCB, STS, 0) .
+ eq $normTop(M, T, HCS, NSB, NCB, STS) = [T, NSB] [owise] .
+
+ *** whether L may match T at its top
+ op $topOk : Term Term QidSet -> Bool .
+ eq $topOk(Q[TL], Q'[TL'], FOPS) = Q == Q' or-else not $in(Q, FOPS) .
+ eq $topOk(Q[TL], C, FOPS) = not $in(Q, FOPS) .
+ eq $topOk(C, Q[TL], FOPS) = not $in(Q, FOPS) .
+ ceq $topOk(C, T, FOPS) = $cname(C) == $cname(T) if T :: Constant .
+ eq $topOk(L, T, FOPS) = true [owise] .
+
+ *** the N-th match at the top whose condition holds, as in $oneStepClause
+ op $liClause : Module Term HornClause{TA} HClSet{TA} Bound Bound SearchedTermSet Nat -> ReductionTuple .
+ ceq $liClause(M, T, HC, HCS, NSB, NCB, STS, N) =
+      $liMatch(M, T, HC, HCS, NSB, NCB, STS, N, metaXmatch(M, L, T, nil, 0, 0, N))
+  if cl Eq[LA]{L = R} if COND [AtS] . := HC .
+
+ op $liMatch : Module Term HornClause{TA} HClSet{TA} Bound Bound SearchedTermSet Nat MatchPair?
+               -> ReductionTuple .
+ eq $liMatch(M, T, HC, HCS, NSB, NCB, STS, N, noMatch) = noReduction .
+ ceq $liMatch(M, T, HC, HCS, NSB, NCB, STS, N, {SB, CTXT}) =
+      if CTXT == [] then [LT, NSB''] else $normTop(M, placeInContext(CTXT, LT), HCS, NSB'', NCB, STS) fi
+  if cl Eq[LA]{L = R} if COND [AtS] . := HC /\
+     NSB' := minus(NSB, 1) /\
+     NCB' := if COND == true
+             then NCB
+             else minus(NCB, 1)
+             fi /\
+     [SB', CS, NSB'''] SRL := solveCondition(M, HCS, SB, COND, NSB', NCB', mtCS, STS, R, R) /\
+     [LT, NSB''] := $normInst(M, R, SB, SB', HCS, NSB', NCB, STS) .
+ eq $liMatch(M, T, HC, HCS, NSB, NCB, STS, N, {SB, CTXT}) =
+      $liClause(M, T, HC, HCS, NSB, NCB, STS, s(N)) [owise] .
+
+ *** the instance of R by SB', normalized; the images of the variables bound
+ *** by the match SB of the left-hand side are in normal form already
+ op $normInst : Module Term Substitution Substitution HClSet{TA} Bound Bound SearchedTermSet
+                -> ReductionTuple .
+ eq $normInst(M, V, (V <- T ; SB), SB', HCS, NSB, NCB, STS) = [T, NSB] .
+ eq $normInst(M, Q[TL], SB, SB', HCS, NSB, NCB, STS) =
+      $normInstTop(M, Q, $normInstArgs(M, TL, SB, SB', HCS, NSB, NCB, STS), HCS, NCB, STS) .
+ eq $normInst(M, T, SB, SB', HCS, NSB, NCB, STS) = $normLI(M, apply(T, SB'), HCS, NSB, NCB, STS) [owise] .
+
+ op $normInstArgs : Module TermList Substitution Substitution HClSet{TA} Bound Bound SearchedTermSet
+                    -> ArgsTuple .
+ eq $normInstArgs(M, empty, SB, SB', HCS, NSB, NCB, STS) = args(empty, NSB) .
+ ceq $normInstArgs(M, (T, TL), SB, SB', HCS, NSB, NCB, STS) = args((LT, LTL'), NSB'')
+  if [LT, NSB'] := $normInst(M, T, SB, SB', HCS, NSB, NCB, STS) /\
+     args(LTL', NSB'') := $normInstArgs(M, TL, SB, SB', HCS, NSB', NCB, STS) .
+
+ op $normInstTop : Module Qid ArgsTuple HClSet{TA} Bound SearchedTermSet -> ReductionTuple .
+ eq $normInstTop(M, Q, args(LTL, NSB), HCS, NCB, STS) = $normTop(M, Q[LTL], HCS, NSB, NCB, STS) .
 endfm
 
 fmod TA/REDUCE is
@@ -763,6 +882,9 @@ fmod TA/REDUCE is
   *** reduce  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - --
   op reduce : TA Term FModule HClSet{TA} Bound Bound -> ResultPair .
   eq reduce(L, T, M, HCS, C, R) = boundedRed(M, T, HCS, R, C) .
+
+  op reduce : TA Term FModule HClSet{TA} Bound Bound Qid -> ResultPair .
+  eq reduce(L, T, M, HCS, C, R, QI) = boundedRed(M, T, HCS, R, C, QI) .
 endfm
 
 ********************************************************************************

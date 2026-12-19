@@ -1,0 +1,60 @@
+``` Regression tests for the reduce strategies (set reduce strategy):
+``` leftmost-innermost, the default, also called default, and axiom-order.
+``` Every term is reduced with both strategies, which must give the same
+``` results here: the specification is confluent and terminating, and the
+``` rewrite bound of first(0, loop), whose argument loop does not terminate,
+``` is spent on loop with both, since its equation comes first in the order of
+``` the axioms. degree(p rem q) and p quo q take seconds with the default
+``` strategy and minutes with axiom-order, so they are only reduced with the
+``` former, against red.
+
+spec STRAT is
+  sort Nat .
+  op 0 : () -> Nat .
+  op s_ : Nat -> Nat .
+  op loop : () -> Nat .
+  ax loop = s loop .
+  op first : Nat Nat -> Nat .
+  vars x, y : Nat .
+  ax first(x, y) = x .
+  op _+_ : Nat Nat -> Nat .
+  ax x + 0 = x .
+  ax x + s y = s (x + y) .
+  op double : Nat -> Nat .
+  ax double(x) = x + x .
+  op half : Nat -> Nat .
+  ax half(0) = 0 .
+  ax half(s 0) = 0 .
+  ax half(s s x) = s half(x) .
+  op even : Nat -> Nat .
+  ax even(x) = s 0 if half(x) + half(x) = x .
+  ax even(x) = 0 if s (half(x) + half(x)) = x .
+endspec
+
+open STRAT
+  set rewrite bound 5
+  reduce first(0, loop)
+  set reduce strategy axiom-order
+  reduce first(0, loop)
+  set rewrite bound infinity
+  reduce half(double(s s s 0)) + s 0
+  reduce even(double(s s 0) + s 0)
+  reduce even(double(s s 0))
+  set reduce strategy leftmost-innermost
+  reduce half(double(s s s 0)) + s 0
+  reduce even(double(s s 0) + s 0)
+  reduce even(double(s s 0))
+close
+
+load ../examples/rat-polynomial.ta
+
+open RAT-POLYNOMIAL
+  let p : RatPolynomial
+  suppose p = (#r(+ s 0 / s 0) X^(#n(s s 0))) + (#r(- s 0 / s 0) X^(#n(s 0 )))
+  let q : RatPolynomial
+  suppose q = (#r(- s 0 / s 0) X^(#n(0))) + (#r(+ s s 0 / s 0) X^(#n(s 0)))
+  set reduce strategy default
+  red degree(p rem q)
+  reduce degree(p rem q)
+  reduce p quo q
+close

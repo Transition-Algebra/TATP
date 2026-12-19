@@ -1,0 +1,11 @@
+Reducing first (0 ,loop )| Result: first (0 ,s s s s s loop ) : Nat
+Reducing first (0 ,loop )| Result: first (0 ,s s s s s loop ) : Nat
+Reducing half (double (s s s 0 ))+ s 0| Result: s s s s 0 : Nat
+Reducing even (double (s s 0 )+ s 0 )| Result: 0 : Nat
+Reducing even (double (s s 0 ))| Result: s 0 : Nat
+Reducing half (double (s s s 0 ))+ s 0| Result: s s s s 0 : Nat
+Reducing even (double (s s 0 )+ s 0 )| Result: 0 : Nat
+Reducing even (double (s s 0 ))| Result: s 0 : Nat
+Reducing degree (p rem q )| Result: #n (0 ) : Nat
+Reducing degree (p rem q )| Result: #n (0 ) : Nat
+Reducing p quo q| Result: (#r (+ s 0 / s s 0 )X^ #n (s 0 ))+ #r (- s 0 / s s s s 0 )X^ #n (0 ) : RatPolynomial

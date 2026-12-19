@@ -3,3 +3,8 @@ Reducing g (f (s (0 )),f (0 ))| Result: g (s (s (0 )),f (0 )) : Nat
 Reducing p (0 )+ p (s (0 ))+ p (0 )| Result: done + p (0 )+ p (0 ) : Bag
 Reducing h (s (0 ))| Result: 0 : Nat
 Reducing h (0 )| Result: h (0 ) : Nat
+Reducing g (f (0 ),f (s (0 )))| Result: g (f (0 ),s (s (0 ))) : Nat
+Reducing g (f (s (0 )),f (0 ))| Result: g (s (s (0 )),f (0 )) : Nat
+Reducing p (0 )+ p (s (0 ))+ p (0 )| Result: done + p (0 )+ p (0 ) : Bag
+Reducing h (s (0 ))| Result: 0 : Nat
+Reducing h (0 )| Result: h (0 ) : Nat
