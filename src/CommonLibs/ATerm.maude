@@ -119,7 +119,35 @@ fmod ATERM is
   op annotate : Term Module -> ATerm .
   eq annotate(TQ, M) = {TQ : leastSort(M, TQ)} .
   eq annotate(QI[NTL], M)
-   = {QI [ annotate(NTL, M) ] : leastSort(M, QI[NTL])} .
+   = $annotate(QI, NTL, annotate(NTL, M), M) .
+
+  *** The least sort of QI[NTL] depends only on QI and the least sorts of the
+  *** arguments, unless the module has membership axioms or identity-like
+  *** attributes (which may collapse the term).  In that case the arguments are
+  *** replaced by fresh variables of their (already computed) sorts, so that
+  *** each node costs a constant number of sort computations instead of one
+  *** over the whole subterm (which made annotation of deep terms, e.g. unary
+  *** numbers, very slow).
+  op $annotate : Qid NeTermList NeATermList Module -> ATerm .
+  eq $annotate(QI, NTL, @NTL, M)
+   = {QI [ @NTL ] :
+      if $sort-local(M)
+      then leastSort(M, QI[$sort-vars(@NTL, 0)])
+      else leastSort(M, QI[NTL]) fi} .
+
+  op $sort-vars : NeATermList Nat -> NeTermList .
+  eq $sort-vars(@T, N) = var(qid("#A" + string(N, 10)), annotation(@T)) .
+  eq $sort-vars((@T, @NTL), N)
+   = var(qid("#A" + string(N, 10)), annotation(@T)), $sort-vars(@NTL, s N) .
+
+  op $sort-local : Module -> Bool [memo] .
+  eq $sort-local(M) = getMbs(M) == none and-then $no-collapse(getOps(M)) .
+
+  op $no-collapse : OpDeclSet -> Bool .
+  eq $no-collapse(op QI : TPL -> TP [id(T) AtS] . ODS) = false .
+  eq $no-collapse(op QI : TPL -> TP [left-id(T) AtS] . ODS) = false .
+  eq $no-collapse(op QI : TPL -> TP [right-id(T) AtS] . ODS) = false .
+  eq $no-collapse(ODS) = true [owise] .
 
   op annotate : TermList Module -> ATermList .
   eq annotate(empty, M) = empty .
