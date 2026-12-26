@@ -122,36 +122,53 @@ fmod ATERM is
   *** annotate term  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   op annotate : Term Module -> ATerm .
   eq annotate(TQ, M) = {TQ : leastSort(M, TQ)} .
-  eq annotate(QI[NTL], M)
-   = $annotate(QI, NTL, annotate(NTL, M), M) .
+  eq annotate(QI[NTL], M) = $annotate(QI[NTL], M, $collapse-info(M)) .
 
   *** The least sort of QI[NTL] depends only on QI and the least sorts of the
-  *** arguments, unless the module has membership axioms or identity-like
-  *** attributes (which may collapse the term).  In that case the arguments are
-  *** replaced by fresh variables of their (already computed) sorts, so that
-  *** each node costs a constant number of sort computations instead of one
-  *** over the whole subterm (which made annotation of deep terms, e.g. unary
-  *** numbers, very slow).
-  op $annotate : Qid NeTermList NeATermList Module -> ATerm .
-  eq $annotate(QI, NTL, @NTL, M)
-   = {QI [ @NTL ] :
-      if $sort-local(M)
-      then leastSort(M, QI[$sort-vars(@NTL, 0)])
-      else leastSort(M, QI[NTL]) fi} .
+  *** arguments, unless membership axioms or an identity attribute of QI may
+  *** change it.  Otherwise the arguments are replaced by variables of their
+  *** already computed sorts, so that each node costs a constant number of
+  *** sort computations instead of one over the whole subterm, which made
+  *** annotation of deep terms such as unary numbers very slow.  What the
+  *** module allows is computed once per term, not once per node.
+  sort $CollapseInfo .
+  op mbs : -> $CollapseInfo [ctor] .               *** membership axioms
+  op ids : QidSet -> $CollapseInfo [ctor] .        *** ops with an identity
+
+  op $collapse-info : Module -> $CollapseInfo .
+  eq $collapse-info(M)
+   = if getMbs(M) == none then ids($id-ops(getOps(M))) else mbs fi .
+
+  op $id-ops : OpDeclSet -> QidSet .
+  eq $id-ops(op QI : TPL -> TP [id(T) AtS] . ODS) = QI ; $id-ops(ODS) .
+  eq $id-ops(op QI : TPL -> TP [left-id(T) AtS] . ODS) = QI ; $id-ops(ODS) .
+  eq $id-ops(op QI : TPL -> TP [right-id(T) AtS] . ODS) = QI ; $id-ops(ODS) .
+  eq $id-ops(ODS) = none [owise] .
+
+  var  CI : $CollapseInfo .
+
+  op $annotate : Term Module $CollapseInfo -> ATerm .
+  op $annotate : NeTermList Module $CollapseInfo -> NeATermList .
+  eq $annotate(TQ, M, CI) = {TQ : leastSort(M, TQ)} .
+  eq $annotate(QI[NTL], M, mbs)
+   = {QI [ $annotate(NTL, M, mbs) ] : leastSort(M, QI[NTL])} .
+  eq $annotate(QI[NTL], M, ids(QI ; XS))
+   = {QI [ $annotate(NTL, M, ids(QI ; XS)) ] : leastSort(M, QI[NTL])} .
+  eq $annotate(QI[NTL], M, CI)
+   = $annotate-node(QI, $annotate(NTL, M, CI), M) [owise] .
+  eq $annotate((T, NTL), M, CI) = $annotate(T, M, CI), $annotate(NTL, M, CI) .
+
+  op $annotate-node : Qid NeATermList Module -> ATerm .
+  eq $annotate-node(QI, @NTL, M)
+   = {QI [ @NTL ] : leastSort(M, QI[$sort-vars(@NTL, 0)])} .
 
   op $sort-vars : NeATermList Nat -> NeTermList .
-  eq $sort-vars(@T, N) = var(qid("#A" + string(N, 10)), annotation(@T)) .
+  eq $sort-vars(@T, N) = $sort-var(N, annotation(@T)) .
   eq $sort-vars((@T, @NTL), N)
-   = var(qid("#A" + string(N, 10)), annotation(@T)), $sort-vars(@NTL, s N) .
+   = $sort-var(N, annotation(@T)), $sort-vars(@NTL, s N) .
 
-  op $sort-local : Module -> Bool [memo] .
-  eq $sort-local(M) = getMbs(M) == none and-then $no-collapse(getOps(M)) .
-
-  op $no-collapse : OpDeclSet -> Bool .
-  eq $no-collapse(op QI : TPL -> TP [id(T) AtS] . ODS) = false .
-  eq $no-collapse(op QI : TPL -> TP [left-id(T) AtS] . ODS) = false .
-  eq $no-collapse(op QI : TPL -> TP [right-id(T) AtS] . ODS) = false .
-  eq $no-collapse(ODS) = true [owise] .
+  op $sort-var : Nat Qid -> Variable [memo] .
+  eq $sort-var(N, X) = var(qid("#A" + string(N, 10)), X) .
 
   *** Operators with the iter attribute are printed by Maude as f_^k(...).
   *** Small powers of prefix operators f_ (k <= 9) are printed unfolded,
