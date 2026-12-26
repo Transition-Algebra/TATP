@@ -2,7 +2,7 @@ spec NAT is
   sorts Zero, NzNat, Nat .
   op 0 : () -> Zero .
   op s_ : Zero -> NzNat .
-  op s_ : NzNat -> NzNat .
+  op s_ : NzNat -> NzNat [iter] .
   op #n : Zero -> Nat .
   op #n : NzNat -> Nat .
 
