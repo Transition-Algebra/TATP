@@ -16,7 +16,7 @@ Specifications start with **spec NAME is**, where **NAME** is the specification 
 	- **OP-NAMES** is a comma-separated list of operator identifiers. In these identifieres underscores are used as placeholders for mixfix syntax.
 	- **ARITY** is a whitespace-separated list of sort identifiers. Note that constants require the use of **()** as arity.
 	- **COARITY** is the result sort.
-	- **[attributes]** is an optional list of equational attributes. Attributes include **assoc** for associativity, **comm** for commutativity, and **id: TERM** for indicating that **TERM** is the identity of the operator.
+	- **[attributes]** is an optional list of equational attributes. Attributes include **assoc** for associativity, **comm** for commutativity, **id: TERM** for indicating that **TERM** is the identity of the operator, and **iter** for unary operators whose domain and range sorts are the same (such as a successor `s_ : NzNat -> NzNat`): Maude then stores and matches **s s ... s X** compactly as **s_^k(X)**, which makes big unary numbers much faster. Results with more than 9 nested applications are printed as **s_^k(X)**, and that notation can also be used in the input.
 - Variable declarations, of the form **var(s) VAR-LIST : SORT-NAME .**, where **VAR-LIST** is a comma separated list of variable identifiers and **SORT-NAME** is the sort of the variables.
 - Axioms of the form **ax L = R .**, **ax L = R if COND .**, **ax L = A > R [attributes] .**, and **ax L = A > R if COND [attributes] .**, where:
 	- **L** and **R** are terms, the left-hand and the right-hand sides of the sentence, respectively.

@@ -65,8 +65,8 @@ fmod PRINTING/GRAMMAR-BASED* { PTF :: PRINT-TERM-FORMATTING } is
 
   op print`term_given(_&_) : Term Grammar VariableSet ~> QidList .
   eq print term T given (G & VS)
-   = print-term-format(metaPrettyPrint(fmod(G), VS, T,
-        mixfix format number rat), G) .
+   = print-term-format(unfold-iter(metaPrettyPrint(fmod(G), VS, T,
+        mixfix format number rat)), G) .
 
   *** print annotated term  - - - - - - - - - - - - - - - - - - - - - - - - - --
   op print`term_given_ : ATerm Grammar ~> QidList .

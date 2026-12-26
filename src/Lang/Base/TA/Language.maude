@@ -103,6 +103,7 @@ fmod TA/LANGUAGE is
    = grammar 'TA/op-attr-syntax is
        'Attr ::= lit "assoc" [format ('! 'o)]
               |  lit "comm" [format ('! 'o)]
+              |  lit "iter" [format ('! 'o)]
               |  "id:" : 'Term [format ('! 'o)]
        'AttrList ::= just 'Attr | "__" : 'AttrList 'AttrList [assoc]
        'Term ::= bubble "term" [balanced-parentheses]
@@ -457,6 +458,7 @@ fmod TA/READ is
    = read-attributes(L, AtL1) read-attributes(L, AtL2) .
   eq read-attributes(L, {'assoc.Attr : 'Attr}) = assoc .
   eq read-attributes(L, {'comm.Attr : 'Attr}) = comm .
+  eq read-attributes(L, {'iter.Attr : 'Attr}) = iter .
   eq read-attributes(L, {'id:[T] : 'Attr}) = id(plain-term(T)) .
   eq read-attributes(L, {'label:_[T] : 'Attr}) = label(read-qid(T)) .
   eq read-attributes(L, T) = none [owise] .
@@ -614,7 +616,7 @@ fmod TA/SHOW is
   op show-op-attributes : TA SpecBody{TA} AttrSet -> TermList .
   eq show-op-attributes(L, SB, AtS)
    = show-attributes(L, op-attr-grammar(L), (show-assoc-attr(L, AtS),
-        show-comm-attr(L, AtS), show-id-attr(SB, AtS))) .
+        show-comm-attr(L, AtS), show-iter-attr(L, AtS), show-id-attr(SB, AtS))) .
 
   *** show sentences  - - - - - - - - - - - - - - - - - - - - - - - - - - - - --
   op show-sens : TA SpecBody{TA} SenDeclList -> TermList .
@@ -659,6 +661,10 @@ fmod TA/SHOW is
   op show-comm-attr : TA AttrSet -> TermList .
   eq show-comm-attr(L, comm AtS) = 'comm.Attr .
   eq show-comm-attr(L, AtS) = empty [owise] .
+
+  op show-iter-attr : TA AttrSet -> TermList .
+  eq show-iter-attr(L, iter AtS) = 'iter.Attr .
+  eq show-iter-attr(L, AtS) = empty [owise] .
 
   op show-id-attr : SpecBody{TA} AttrSet -> TermList .
   ceq show-id-attr(SB, id(T) AtS)
@@ -1060,7 +1066,19 @@ fmod TA/PARSING is
         'attribute 'can 'be 'declared 'only 'for 'binary 'operation
         'symbols 'whose 'domain 'sorts 'and 'range 'sort 'are 'the 'same,
         (at term CA given op-attr-grammar(L), include context)))
+     and-then
+     (check (read-attributes(TA, {CA : 'Attr}) == iter
+        implies $unary-endo(TPL, TP))
+      or-else
+      fail (emph(print term CA given op-attr-grammar(L))
+        'attribute 'can 'be 'declared 'only 'for 'unary 'operation
+        'symbols 'whose 'domain 'sort 'and 'range 'sort 'are 'the 'same,
+        (at term CA given op-attr-grammar(L), include context)))
      and-then return {CA : 'Attr} in SAS .
+
+  op $unary-endo : [TypeList] [Type] -> Bool .
+  eq $unary-endo(TP, TP) = true .
+  eq $unary-endo(TPL, TP) = false [owise] .
   eq analyse L op-attributes [QIS : TPL -> TP] {'id:[$T] : 'Attr} in SAS
    = (check same-domains(TPL TP)
       or-else

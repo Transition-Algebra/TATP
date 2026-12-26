@@ -32,6 +32,10 @@ fmod ATERM is
   var  TP : Type .
   var  XS : QidSet .
   var  Args : ATermArgs .
+  var  N : Nat .
+  var  TPL : TypeList .
+  var  AtS : AttrSet .
+  var  ODS : OpDeclSet .
 
   *** annotated terms  - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   sorts AConstant AVariable ATermQid ATerm .
@@ -148,6 +152,49 @@ fmod ATERM is
   eq $no-collapse(op QI : TPL -> TP [left-id(T) AtS] . ODS) = false .
   eq $no-collapse(op QI : TPL -> TP [right-id(T) AtS] . ODS) = false .
   eq $no-collapse(ODS) = true [owise] .
+
+  *** Operators with the iter attribute are printed by Maude as f_^k(...).
+  *** Small powers of prefix operators f_ (k <= 9) are printed unfolded,
+  *** as f f ... f X, so that small numbers look as without iter.
+  vars UQ UQN : Qid .
+  vars UQIL UIN UREST UACC : QidList .
+  vars US UNAME : String .
+  vars UN UK : Nat .
+
+  sort $IterGroup .
+  op {_|_} : QidList QidList -> $IterGroup [ctor] .
+
+  op unfold-iter : QidList -> QidList .
+  eq unfold-iter(nil) = nil .
+  ceq unfold-iter(UQ '`( UQIL)
+   = $unfold-rep(qid(UNAME), UK) $unfold-arg(qid(UNAME), unfold-iter(UIN))
+     unfold-iter(UREST)
+   if US := string(UQ) /\ UN := rfind(US, "_^", length(US))
+      /\ UNAME := substr(US, 0, UN) /\ UNAME =/= ""
+      /\ find(UNAME, "_", 0) == notFound
+      /\ UK := rat(substr(US, UN + 2, length(US)), 10) /\ UK <= 9
+      /\ {UIN | UREST} := $unfold-group(UQIL, 0, nil) .
+  eq unfold-iter(UQ UQIL) = UQ unfold-iter(UQIL) [owise] .
+
+  op $unfold-group : QidList Nat QidList ~> $IterGroup .
+  eq $unfold-group('`) UQIL, 0, UACC) = {UACC | UQIL} .
+  eq $unfold-group('`) UQIL, s UN, UACC) = $unfold-group(UQIL, UN, UACC '`)) .
+  eq $unfold-group('`( UQIL, UN, UACC) = $unfold-group(UQIL, s UN, UACC '`() .
+  eq $unfold-group(UQ UQIL, UN, UACC) = $unfold-group(UQIL, UN, UACC UQ) [owise] .
+
+  op $unfold-rep : Qid Nat -> QidList .
+  eq $unfold-rep(UQN, 0) = nil .
+  eq $unfold-rep(UQN, s UN) = UQN $unfold-rep(UQN, UN) .
+
+  *** keep the parentheses unless the argument is UQN ... UQN X for one token X
+  op $unfold-arg : Qid QidList -> QidList .
+  eq $unfold-arg(UQN, UIN)
+   = if $unfold-simple(UQN, UIN) then UIN else '`( UIN '`) fi .
+
+  op $unfold-simple : Qid QidList -> Bool .
+  eq $unfold-simple(UQN, UQN UQ UQIL) = $unfold-simple(UQN, UQ UQIL) .
+  eq $unfold-simple(UQN, UQ) = UQ =/= '`( and UQ =/= '`) .
+  eq $unfold-simple(UQN, UQIL) = false [owise] .
 
   op annotate : TermList Module -> ATermList .
   eq annotate(empty, M) = empty .

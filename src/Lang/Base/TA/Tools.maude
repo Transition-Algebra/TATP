@@ -876,7 +876,7 @@ fmod TA/REDUCE is
   *** printf  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - --
   op printf : TA ResultPair QidList FModule -> QidList .
   eq printf(L, RP, QIL, M)
-   = metaPrettyPrint(M, none, getTerm(RP), mixfix format number rat)
+   = unfold-iter(metaPrettyPrint(M, none, getTerm(RP), mixfix format number rat))
      QIL mksord(getType(RP)) .
 
   *** reduce  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - --
