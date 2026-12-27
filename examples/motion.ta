@@ -90,7 +90,7 @@ spec MOTION is `` with loose semantics
   ax colliding-trajectories(Config(C, Robot(A, W, D), TkL)) = #n(0) .
   ax colliding-trajectories(Config(C, Robot(A, W, D) RS, TkL))
      = colliding-trajectories(RS, W, C, C + D)
-       + colliding-trajectories(Config(S, RS, TkL)) .
+       + colliding-trajectories(Config(C, RS, TkL)) .
 
   `` System dynamics  ..........................................................
   `` Time advancement
