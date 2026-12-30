@@ -121,16 +121,20 @@ fmod UNWRAPPING is
   var G : Grammar .
   var QI : Qid .
   var QIL : QidList .
+  var QIS : QidSet .
 
   *** unwrap  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - --
   op unwrap : QidList Grammar ~> QidList .
-  eq unwrap(nil, G) = nil .
-  ceq unwrap(QI '`( QIL, G) = $unwrap(QIL, G) if QI in bubble-ctors(G) .
-  eq unwrap(QI QIL, G) = QI unwrap(QIL, G) [owise] .
+  eq unwrap(QIL, G) = unwrap(QIL, bubble-ctors(G)) .
 
-  op $unwrap : QidList Grammar ~> QidList .
-  eq $unwrap('`) QIL, G) = unwrap(QIL, G) .
-  eq $unwrap(QI QIL, G) = unquote(QI) $unwrap(QIL, G) [owise] .
+  op unwrap : QidList QidSet ~> QidList .
+  eq unwrap(nil, QIS) = nil .
+  ceq unwrap(QI '`( QIL, QIS) = $unwrap(QIL, QIS) if QI in QIS .
+  eq unwrap(QI QIL, QIS) = QI unwrap(QIL, QIS) [owise] .
+
+  op $unwrap : QidList QidSet ~> QidList .
+  eq $unwrap('`) QIL, QIS) = unwrap(QIL, QIS) .
+  eq $unwrap(QI QIL, QIS) = unquote(QI) $unwrap(QIL, QIS) [owise] .
 endfm
 
 *** ----------------------------------------------------------------------------
