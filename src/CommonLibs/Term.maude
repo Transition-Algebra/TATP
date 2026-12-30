@@ -88,7 +88,7 @@ fmod TERM/OPS is
   eq cs-bubble(QI, TL) = mk-bubble(QI, tl-intersperse(show-qid('`,), TL)) .
 
   *** usplit (split a qid by underscores)  - - - - - - - - - - - - - - - - - - -
-  op usplit : Qid -> NeQidList2 .
+  op usplit : Qid -> NeQidList2 [memo] .
   eq usplit(QI) = usplit-list(tokenize(mksord(string(QI))["_" / " _ "])) .
 
   op usplit-list : QidList -> NeQidList2 .
